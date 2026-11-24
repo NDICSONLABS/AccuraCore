@@ -1,0 +1,79 @@
+[build-system]
+requires = ["setuptools>=75.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "accuracore"
+version = "0.1.0"
+description = "AccuraCore is an open, enterprise-ready NGO accounting application built on python-accounting and engineered for OHADA (SYCEBNL / SYSCOHADA) compliance. Designed for non-profits, development agencies, and multi-project organizations, it enforces strict double-entry integrity alongside fund/grant accounting, donor-specific reporting, multi-currency (XAF/XOF/USD/EUR) ledgers, and automated generation of OHADA-compliant financial statements (Bilan, Compte de Résultat, and Tableau des Flux de Trésorerie)."
+requires-python = ">=3.12"
+dependencies = [
+    "pyramid==2.1",
+    "pyramid-tm==2.7",
+    "zope.sqlalchemy==4.2",
+    "transaction==4.0",
+    "SQLAlchemy==2.1.9",
+    "alembic==1.20.1",
+    "psycopg[binary]==3.3.9",
+    "pydantic-settings==2.16.3",
+    "pydantic>=2.11,<3",
+    "python-accounting==2.1.0",
+    "waitress==3.0.2",
+    "argon2-cffi==25.1.0",
+    "setuptools<81",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.2.0",
+    "webtest>=3.0.1,<4.0",
+    "ruff>=0.9.0,<1.0",
+    "mypy>=1.14.0,<2.0",
+]
+
+[project.scripts]
+accura-serve = "accura.bootstrap:serve"
+accura-seed = "accura.cli:seed_demo"
+
+[project.entry-points."paste.app_factory"]
+main = "accura:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+exclude = ["*.tests*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "src/accura/modules"]
+minversion = "9.2.0"
+pythonpath = ["src"]
+addopts = "-ra"
+markers = ["pg: requires PostgreSQL (TEST_DATABASE_URL)"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+mypy_path = "src"
+plugins = ["pydantic.mypy"]
+# C-1: Pyramid/WebTest/etc. ship no stubs; decorators are untyped.
+disallow_untyped_decorators = false
+
+[[tool.mypy.overrides]]
+module = [
+    "pyramid.*",
+    "webtest.*",
+    "transaction.*",
+    "zope.*",
+    "waitress.*",
+    "python_accounting.*",
+]
+ignore_missing_imports = true
