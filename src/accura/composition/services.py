@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from zope.sqlalchemy import register
 
 from accura.config import Settings
+from accura.modules.accounting.infrastructure.factory import build_accounting_use_cases
 from accura.modules.identity.public import (
     SESSION_COOKIE_NAME,
     IdentityUseCases,
@@ -50,6 +51,11 @@ def wire_services(config: Configurator) -> None:
             return None
         rec: SessionRecord | None = request.identity.authenticate.session_for_token(token)
         return rec
+
+    def accounting(request: Request) -> object:
+        return build_accounting_use_cases(request.dbsession, request.organization)
+
+    config.add_request_method(accounting, "accounting", reify=True)
 
     config.add_request_method(identity, "identity", reify=True)
     config.add_request_method(organization, "organization", reify=True)

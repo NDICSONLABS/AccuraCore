@@ -1,0 +1,107 @@
+from __future__ import annotations
+
+from datetime import datetime
+
+from python_accounting.models import Account as PAAccount
+from python_accounting.models import Currency, LineItem
+from python_accounting.transactions import JournalEntry
+from sqlalchemy.orm import Session
+
+from accura.modules.accounting.domain.accounts import Account, AccountType
+from accura.modules.accounting.domain.journals import Journal
+from accura.modules.accounting.infrastructure.python_accounting.errors_map import (
+    map_engine_error,
+)
+from accura.modules.accounting.infrastructure.python_accounting.session import (
+    engine_work,
+)
+
+# Provisional mapping to the engine's report-oriented taxonomy; engine account_type
+# only affects engine-side reports. Our classification lives in AccountModel.type.
+_TYPE_MAP = {
+    AccountType.ASSET: "NON_CURRENT_ASSET",
+    AccountType.LIABILITY: "NON_CURRENT_LIABILITY",
+    AccountType.EQUITY: "EQUITY",
+    AccountType.INCOME: "OPERATING_REVENUE",
+    AccountType.EXPENSE: "OPERATING_EXPENSE",
+}
+
+
+def _engine_account_type(account_type: AccountType) -> object:
+    member = getattr(PAAccount.AccountType, _TYPE_MAP[account_type], None)
+    return member if member is not None else PAAccount.AccountType.CONTROL
+
+
+class PythonAccountingGateway:
+    def ensure_engine_account(self, session: Session, account: Account, currency_code: str) -> int:
+        if account.engine_account_id is not None:
+            return account.engine_account_id
+        try:
+            with engine_work(session, account.entity_id) as acc:
+                currency = acc.query(Currency).filter_by(code=currency_code).first()
+                if currency is None:
+                    currency = Currency(
+                        name=currency_code,
+                        code=currency_code,
+                        entity_id=acc.entity.id,
+                    )
+                    acc.add(currency)
+                    acc.flush()
+                engine_account = PAAccount(
+                    name=f"{account.code} {account.name}",
+                    account_type=_engine_account_type(account.type),
+                    currency_id=currency.id,
+                    entity_id=acc.entity.id,
+                )
+                acc.add(engine_account)
+                acc.flush()
+                return int(engine_account.id)
+        except Exception as exc:
+            raise map_engine_error(exc) from exc
+
+    def post_journal(
+        self,
+        session: Session,
+        journal: Journal,
+        currency_code: str,
+        engine_account_ids: dict[str, int],
+    ) -> str:
+        """Post a balanced journal as a compound engine JournalEntry.
+
+        The first line is the main-account posting (main_account_amount + credited);
+        remaining lines are LineItems that keep their own side. Compound mode does not
+        auto-flip line sides, so each LineItem's credited flag is set explicitly.
+        """
+        try:
+            with engine_work(session, journal.entity_id) as acc:
+                main_line = journal.lines[0]
+                main_amount = main_line.debit if main_line.debit > 0 else main_line.credit
+                when = datetime.combine(journal.date, datetime.min.time())
+                entry = JournalEntry(
+                    narration=journal.narration,
+                    transaction_date=when,
+                    account_id=engine_account_ids[main_line.account_id],
+                    entity_id=acc.entity.id,
+                    compound=True,
+                    credited=main_line.credit > 0,
+                    main_account_amount=main_amount,
+                )
+                acc.add(entry)
+                acc.flush()
+                for line in journal.lines[1:]:
+                    amount = line.debit if line.debit > 0 else line.credit
+                    item = LineItem(
+                        narration=journal.narration,
+                        account_id=engine_account_ids[line.account_id],
+                        amount=amount,
+                        quantity=1,
+                        credited=line.credit > 0,
+                        entity_id=acc.entity.id,
+                    )
+                    acc.add(item)
+                    acc.flush()
+                    entry.line_items.add(item)
+                entry.post(acc)
+                return str(entry.transaction_no)
+        except Exception as exc:
+            raise map_engine_error(exc) from exc

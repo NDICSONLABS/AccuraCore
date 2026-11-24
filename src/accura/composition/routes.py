@@ -6,5 +6,7 @@ from pyramid.config import Configurator
 def register_routes(config: Configurator) -> None:
     config.add_route("healthz", "/healthz")
     config.add_route("readyz", "/readyz")
+    # Module-specific routes
+    config.include("accura.modules.accounting.api.routes")
     config.include("accura.modules.identity.api.routes")
     config.include("accura.modules.organization.api.routes")
