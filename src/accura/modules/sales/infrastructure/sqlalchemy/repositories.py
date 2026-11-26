@@ -119,7 +119,10 @@ class SqlAlchemyInvoiceRepository:
         m.engine_reference = invoice.engine_reference
         for existing in list(m.lines):
             self._s.delete(existing)
-        self._s.flush()
+        try:
+            self._s.flush()
+        except IntegrityError as exc:
+            raise ValidationError("An invoice with that number already exists.") from exc
         for line in invoice.lines:
             self._s.add(
                 InvoiceLineModel(
@@ -129,7 +132,42 @@ class SqlAlchemyInvoiceRepository:
                     amount=line.amount,
                 )
             )
-        self._s.flush()
+        try:
+            self._s.flush()
+        except IntegrityError as exc:
+            raise ValidationError("Invoice lines could not be saved.") from exc
+
+    # def save(self, invoice: Invoice) -> None:
+    #     m = self._s.get(InvoiceModel, invoice.id)
+    #     if m is None:
+    #         m = InvoiceModel(id=invoice.id)
+    #         self._s.add(m)
+    #     m.entity_id = invoice.entity_id
+    #     m.customer_id = invoice.customer_id
+    #     m.number = invoice.number
+    #     m.issue_date = invoice.issue_date
+    #     m.due_date = invoice.due_date
+    #     m.currency_code = invoice.currency_code
+    #     m.status = invoice.status.value
+    #     m.creator_user_id = invoice.creator_user_id
+    #     m.approved_by_user_id = invoice.approved_by_user_id
+    #     m.approved_at = invoice.approved_at
+    #     m.revenue_account_id = invoice.revenue_account_id
+    #     m.journal_id = invoice.journal_id
+    #     m.engine_reference = invoice.engine_reference
+    #     for existing in list(m.lines):
+    #         self._s.delete(existing)
+    #     self._s.flush()
+    #     for line in invoice.lines:
+    #         self._s.add(
+    #             InvoiceLineModel(
+    #                 id=generate_uuid(),
+    #                 invoice_id=m.id,
+    #                 description=line.description,
+    #                 amount=line.amount,
+    #             )
+    #         )
+    #     self._s.flush()
 
     def get(self, entity_id: str, invoice_id: str) -> Invoice | None:
         m = self._s.get(InvoiceModel, invoice_id)

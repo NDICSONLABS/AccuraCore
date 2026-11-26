@@ -1,0 +1,1 @@
+"""Sales integration tests."""
