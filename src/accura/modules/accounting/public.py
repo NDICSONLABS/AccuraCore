@@ -1,5 +1,10 @@
 from __future__ import annotations
 
+from accura.modules.accounting.application.post_on_behalf import (
+    PostingLine,
+    PostingResult,
+    PostJournalOnBehalf,
+)
 from accura.modules.accounting.application.use_cases import AccountingUseCases
 from accura.modules.accounting.domain.accounts import Account, AccountType
 from accura.modules.accounting.domain.errors import (
@@ -42,4 +47,7 @@ __all__ = [
     "PeriodStatus",
     "PostedJournalImmutableError",
     "UnbalancedJournalError",
+    "PostJournalOnBehalf",
+    "PostingLine",
+    "PostingResult",
 ]

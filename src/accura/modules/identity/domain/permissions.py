@@ -21,6 +21,8 @@ class Permission(StrEnum):
     REPORTS_VIEW = "reports.view"
     REPORTS_EXPORT = "reports.export"
     AUDIT_VIEW = "audit.view"
+    SALES_APPROVE = "sales.approve"
+    SALES_POST = "sales.post"
 
 
 DEFAULT_ROLES: dict[str, frozenset[Permission]] = {

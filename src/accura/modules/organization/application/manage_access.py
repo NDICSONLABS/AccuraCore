@@ -1,6 +1,11 @@
 from __future__ import annotations
 
-from accura.modules.identity.public import Permission, SoDViolation, sod_conflict
+from accura.modules.identity.public import (
+    DEFAULT_ROLES,
+    Permission,
+    SoDViolation,
+    sod_conflict,
+)
 from accura.modules.organization.application.ports import OrganizationPorts
 from accura.modules.organization.domain.access import Membership, Role, SodRule
 from accura.modules.organization.domain.policies import validate_permission_pair
@@ -14,6 +19,15 @@ class ManageAccess:
     def __init__(self, ports: OrganizationPorts) -> None:
         self._ports = ports
 
+    def effective_permissions(self, role: Role) -> frozenset[str]:
+        """Template roles read the live catalog; custom roles are fixed snapshots."""
+        if role.permissions is not None:
+            return role.permissions
+        template = DEFAULT_ROLES.get(role.name)
+        if template is None:
+            return frozenset()
+        return frozenset(p.value for p in template)
+
     def resolve_permissions(
         self, user_id: str, org_id: str, entity_id: str | None
     ) -> frozenset[str]:
@@ -23,7 +37,7 @@ class ManageAccess:
                 continue
             role = self._ports.store.get_role(org_id, m.role_name)
             if role is not None:
-                perms |= role.permissions
+                perms |= self.effective_permissions(role)
         return frozenset(perms)
 
     def add_member(
@@ -38,7 +52,8 @@ class ManageAccess:
             entity = self._ports.store.get_entity(entity_id)
             if entity is None or entity.org_id != org_id:
                 raise ValidationError("Entity not found in organization.")
-        prospective = self.resolve_permissions(user_id, org_id, entity_id) | role.permissions
+        prospective = self.resolve_permissions(user_id, org_id, entity_id)
+        prospective |= self.effective_permissions(role)
         rules = [(r.permission_a, r.permission_b) for r in self._ports.store.sod_rules(org_id)]
         conflict = sod_conflict(prospective, rules)
         if conflict is not None:

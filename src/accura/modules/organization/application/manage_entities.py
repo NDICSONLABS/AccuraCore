@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import dataclasses
+
 from accura.modules.organization.application.ports import OrganizationPorts
 from accura.modules.organization.domain.entities import LegalEntity
 from accura.modules.organization.domain.policies import (
@@ -26,6 +28,7 @@ class ManageEntities:
         timezone: str,
         fy_month: int,
         fy_day: int,
+        approval_required: bool = True,
     ) -> LegalEntity:
         if self._ports.store.get_org(org_id) is None:
             raise ValidationError("Organization not found.")
@@ -45,6 +48,7 @@ class ManageEntities:
             fy_month,
             fy_day,
             utc_now(),
+            approval_required,
         )
         self._ports.store.create_entity(entity)
         return entity
@@ -67,3 +71,15 @@ class ManageEntities:
         """Owning organization for an entity (internal authorization lookup)."""
         entity = self._ports.store.get_entity(entity_id)
         return entity.org_id if entity is not None else None
+
+    def approval_required(self, entity_id: str) -> bool:
+        entity = self._ports.store.get_entity(entity_id)
+        return entity.sales_invoice_approval_required if entity is not None else True
+
+    def set_approval_required(self, entity_id: str, required: bool) -> None:
+        entity = self._ports.store.get_entity(entity_id)
+        if entity is None:
+            raise ValidationError("Entity not found.")
+        self._ports.store.update_entity(
+            dataclasses.replace(entity, sales_invoice_approval_required=required)
+        )

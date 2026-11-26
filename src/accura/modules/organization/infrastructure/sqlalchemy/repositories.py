@@ -49,6 +49,7 @@ class SqlAlchemyOrgStore:
                 timezone=e.timezone,
                 fiscal_year_start_month=e.fiscal_year_start_month,
                 fiscal_year_start_day=e.fiscal_year_start_day,
+                sales_invoice_approval_required=e.sales_invoice_approval_required,
             )
         )
         self._s.flush()
@@ -67,7 +68,7 @@ class SqlAlchemyOrgStore:
                 id=role.id,
                 org_id=role.org_id,
                 name=role.name,
-                permissions=sorted(role.permissions),
+                permissions=(sorted(role.permissions) if role.permissions is not None else None),
             )
         )
         self._s.flush()
@@ -76,14 +77,40 @@ class SqlAlchemyOrgStore:
         m = self._s.execute(
             sa.select(RoleModel).where(RoleModel.org_id == org_id, RoleModel.name == name)
         ).scalar_one_or_none()
-        return Role(m.id, m.org_id, m.name, frozenset(m.permissions)) if m else None
+        return self._role(m) if m else None
 
     def roles(self, org_id: str) -> list[Role]:
         stmt = sa.select(RoleModel).where(RoleModel.org_id == org_id)
-        return [
-            Role(m.id, m.org_id, m.name, frozenset(m.permissions))
-            for m in self._s.execute(stmt).scalars()
-        ]
+        return [self._role(m) for m in self._s.execute(stmt).scalars()]
+
+    @staticmethod
+    def _role(m: RoleModel) -> Role:
+        perms = frozenset(m.permissions) if m.permissions is not None else None
+        return Role(m.id, m.org_id, m.name, perms)
+
+    # def create_role(self, role: Role) -> None:
+    #     self._s.add(
+    #         RoleModel(
+    #             id=role.id,
+    #             org_id=role.org_id,
+    #             name=role.name,
+    #             permissions=sorted(role.permissions),
+    #         )
+    #     )
+    #     self._s.flush()
+    #
+    # def get_role(self, org_id: str, name: str) -> Role | None:
+    #     m = self._s.execute(
+    #         sa.select(RoleModel).where(RoleModel.org_id == org_id, RoleModel.name == name)
+    #     ).scalar_one_or_none()
+    #     return Role(m.id, m.org_id, m.name, frozenset(m.permissions)) if m else None
+    #
+    # def roles(self, org_id: str) -> list[Role]:
+    #     stmt = sa.select(RoleModel).where(RoleModel.org_id == org_id)
+    #     return [
+    #         Role(m.id, m.org_id, m.name, frozenset(m.permissions))
+    #         for m in self._s.execute(stmt).scalars()
+    #     ]
 
     def add_membership(self, m: Membership) -> None:
         self._s.add(
@@ -148,8 +175,15 @@ class SqlAlchemyOrgStore:
             m.fiscal_year_start_month,
             m.fiscal_year_start_day,
             m.created_at,
+            m.sales_invoice_approval_required,
         )
 
     @staticmethod
     def _mem(m: MembershipModel) -> Membership:
         return Membership(m.id, m.org_id, m.entity_id, m.user_id, m.role_name)
+
+    def update_entity(self, e: LegalEntity) -> None:
+        m = self._s.get(LegalEntityModel, e.id)
+        if m is not None:
+            m.sales_invoice_approval_required = e.sales_invoice_approval_required
+            self._s.flush()

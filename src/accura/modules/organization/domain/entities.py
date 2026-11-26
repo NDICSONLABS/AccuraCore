@@ -23,3 +23,4 @@ class LegalEntity:
     fiscal_year_start_month: int
     fiscal_year_start_day: int
     created_at: datetime
+    sales_invoice_approval_required: bool = True

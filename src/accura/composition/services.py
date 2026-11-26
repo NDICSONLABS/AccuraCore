@@ -83,6 +83,48 @@ def wire_services(config: Configurator) -> None:
         rec: SessionRecord | None = services.authenticate.session_for_token(token)
         return rec
 
+    from accura.modules.accounting.public import PostJournalOnBehalf
+    from accura.modules.sales.public import (
+        AccountingAccountDirectory,
+        OrganizationEntitySettings,
+        SalesUseCases,
+        build_sales_use_cases,
+    )
+
+    class _OrgSettingsSource:
+        def __init__(self, org: OrganizationUseCases) -> None:
+            self._org = org
+
+        def currency_for(self, entity_id: str) -> str | None:
+            return self._org.manage_entities.currency_for(entity_id)
+
+        def approval_required(self, entity_id: str) -> bool:
+            return self._org.manage_entities.approval_required(entity_id)
+
+    class _AccountLookup:
+        def __init__(self, accounting: AccountingUseCases) -> None:
+            self._accounting = accounting
+
+        def account_exists(self, entity_id: str, account_id: str) -> bool:
+            return self._accounting.accounts.exists(entity_id, account_id)
+
+    def sales(request: Request) -> SalesUseCases:
+        session: Session = request.dbsession
+        org: OrganizationUseCases = request.organization
+        accounting: AccountingUseCases = request.accounting
+        sink: RecordingAuditSink = request.audit
+        bus: Outbox = request.outbox
+        return build_sales_use_cases(
+            session,
+            OrganizationEntitySettings(_OrgSettingsSource(org)),
+            AccountingAccountDirectory(_AccountLookup(accounting)),
+            PostJournalOnBehalf(accounting.journals),
+            sink,
+            bus,
+        )
+
+    config.add_request_method(sales, "sales", reify=True)
+
     config.add_request_method(identity, "identity", reify=True)
     config.add_request_method(organization, "organization", reify=True)
     config.add_request_method(audit, "audit", reify=True)

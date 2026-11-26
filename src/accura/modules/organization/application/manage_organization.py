@@ -20,10 +20,12 @@ class ManageOrganization:
             raise ValidationError("Creator user does not exist.")
         org = Organization(generate_uuid(), name.strip(), utc_now())
         self._ports.store.create_org(org)
-        for role_name, perms in DEFAULT_ROLES.items():
-            self._ports.store.create_role(
-                Role(generate_uuid(), org.id, role_name, frozenset(p.value for p in perms))
-            )
+        for role_name in DEFAULT_ROLES:
+            self._ports.store.create_role(Role(generate_uuid(), org.id, role_name, None))
+        # for role_name, perms in DEFAULT_ROLES.items():
+        #     self._ports.store.create_role(
+        #         Role(generate_uuid(), org.id, role_name, frozenset(p.value for p in perms))
+        #     )
         self._ports.store.add_membership(
             Membership(generate_uuid(), org.id, None, creator_user_id, "admin")
         )

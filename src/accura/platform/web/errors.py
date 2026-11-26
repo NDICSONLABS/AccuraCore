@@ -25,6 +25,11 @@ from accura.modules.identity.public import (
     SoDViolation,
     ThrottledError,
 )
+from accura.modules.sales.public import (
+    InvoiceStateError,
+    PostingConfigMissingError,
+    SeparationOfDutiesError,
+)
 from accura.platform.idempotency import IdempotencyConflictError
 from accura.shared_kernel.errors import ValidationError
 
@@ -142,3 +147,21 @@ def internal_error(exc: Exception, request: Request) -> dict[str, Any]:
     logger.exception("Unhandled application error", extra={"extra_fields": {"path": request.path}})
     request.response.status_code = 500
     return _envelope(request, "INTERNAL_SERVER_ERROR", "An unexpected error occurred.")
+
+
+@exception_view_config(InvoiceStateError, renderer="json")
+def invoice_state(exc: InvoiceStateError, request: Request) -> dict[str, Any]:
+    request.response.status_code = 409
+    return _envelope(request, "INVOICE_STATE", str(exc))
+
+
+@exception_view_config(PostingConfigMissingError, renderer="json")
+def posting_config_missing(exc: PostingConfigMissingError, request: Request) -> dict[str, Any]:
+    request.response.status_code = 409
+    return _envelope(request, "POSTING_CONFIG_MISSING", str(exc))
+
+
+@exception_view_config(SeparationOfDutiesError, renderer="json")
+def sod_invoice(exc: SeparationOfDutiesError, request: Request) -> dict[str, Any]:
+    request.response.status_code = 403
+    return _envelope(request, "SEPARATION_OF_DUTIES", str(exc))

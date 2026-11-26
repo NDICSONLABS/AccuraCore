@@ -14,6 +14,7 @@ from accura.modules.organization.api.schemas import (
     CreateOrganizationPayload,
     CreateRolePayload,
 )
+from accura.modules.organization.application.use_cases import OrganizationUseCases
 from accura.modules.organization.domain.entities import LegalEntity
 from accura.platform.security.helpers import authorize, current_user_id, require_csrf
 from accura.platform.web.requests import json_object
@@ -122,12 +123,28 @@ def create_role(request: Request) -> dict[str, Any]:
     return {"role_id": role.id, "name": role.name}
 
 
+# @view_config(route_name="role.collection", request_method="GET", renderer="json")
+# def list_roles(request: Request) -> dict[str, Any]:
+#     org_id = request.matchdict["org_id"]
+#     authorize(request, Permission.ROLES_MANAGE, org_id)
+#     roles = request.organization.manage_access.list_roles(org_id)
+#     return {"roles": [{"name": r.name, "permissions": sorted(r.permissions)} for r in roles]}
 @view_config(route_name="role.collection", request_method="GET", renderer="json")
 def list_roles(request: Request) -> dict[str, Any]:
     org_id = request.matchdict["org_id"]
     authorize(request, Permission.ROLES_MANAGE, org_id)
-    roles = request.organization.manage_access.list_roles(org_id)
-    return {"roles": [{"name": r.name, "permissions": sorted(r.permissions)} for r in roles]}
+    services: OrganizationUseCases = request.organization
+    roles = services.manage_access.list_roles(org_id)
+    return {
+        "roles": [
+            {
+                "name": r.name,
+                "template": r.permissions is None,
+                "permissions": sorted(services.manage_access.effective_permissions(r)),
+            }
+            for r in roles
+        ]
+    }
 
 
 @view_config(route_name="sod.collection", request_method="POST", renderer="json")

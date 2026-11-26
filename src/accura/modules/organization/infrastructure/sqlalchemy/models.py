@@ -24,6 +24,9 @@ class LegalEntityModel(TimestampMixin, Base):
     timezone: Mapped[str] = mapped_column(String(64), nullable=False)
     fiscal_year_start_month: Mapped[int] = mapped_column(sa.Integer, nullable=False)
     fiscal_year_start_day: Mapped[int] = mapped_column(sa.Integer, nullable=False)
+    sales_invoice_approval_required: Mapped[bool] = mapped_column(
+        sa.Boolean, nullable=False, server_default=sa.true()
+    )
 
 
 class RoleModel(Base):
@@ -32,7 +35,7 @@ class RoleModel(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     org_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(64), nullable=False)
-    permissions: Mapped[list[str]] = mapped_column(sa.JSON, nullable=False)
+    permissions: Mapped[list[str] | None] = mapped_column(sa.JSON, nullable=True)
 
 
 class MembershipModel(Base):

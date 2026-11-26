@@ -14,10 +14,12 @@ class Membership:
 
 @dataclass(frozen=True)
 class Role:
+    """permissions=None means the role follows the current catalog template."""
+
     id: str
     org_id: str
     name: str
-    permissions: frozenset[str]
+    permissions: frozenset[str] | None
 
 
 @dataclass(frozen=True)
