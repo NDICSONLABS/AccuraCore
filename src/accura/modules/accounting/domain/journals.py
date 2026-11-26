@@ -34,6 +34,7 @@ class Journal:
     status: JournalStatus
     lines: list[JournalLine] = field(default_factory=list)
     engine_reference: str | None = None
+    reverses_id: str | None = None
 
     def total_debits(self) -> Decimal:
         return sum((line.debit for line in self.lines), Decimal("0"))
@@ -41,5 +42,8 @@ class Journal:
     def total_credits(self) -> Decimal:
         return sum((line.credit for line in self.lines), Decimal("0"))
 
-    def is_balanced(self) -> bool:
+    def is_balanced(self) -> Decimal:
+        return self.total_debits()
+
+    def balanced(self) -> bool:
         return self.total_debits() == self.total_credits() and self.total_debits() > 0

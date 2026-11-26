@@ -57,3 +57,8 @@ class ManageEntities:
 
     def list(self, org_id: str) -> list[LegalEntity]:
         return self._ports.store.entities(org_id)
+
+    def currency_for(self, entity_id: str) -> str | None:
+        """Internal lookup for the accounting module (no org scoping required)."""
+        entity = self._ports.store.get_entity(entity_id)
+        return entity.currency_code if entity is not None else None

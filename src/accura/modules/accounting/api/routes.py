@@ -11,3 +11,7 @@ def includeme(config: Configurator) -> None:
         "accounting.journal.post",
         "/api/v1/entities/{entity_id}/journals/{journal_id}/post",
     )
+    config.add_route(
+        "accounting.journal.reverse",
+        "/api/v1/entities/{entity_id}/journals/{journal_id}/reverse",
+    )

@@ -44,6 +44,7 @@ class JournalModel(TimestampMixin, Base):
     lines: Mapped[list[JournalLineModel]] = relationship(
         back_populates="journal", cascade="all, delete-orphan"
     )
+    reverses_id: Mapped[str | None] = mapped_column(String(36), unique=True, index=True)
 
 
 class JournalLineModel(Base):

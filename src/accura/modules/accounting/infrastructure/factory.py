@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+from typing import Protocol
+
 from sqlalchemy.orm import Session
 
 from accura.modules.accounting.application.manage_accounts import ManageAccounts
 from accura.modules.accounting.application.manage_journals import ManageJournals
 from accura.modules.accounting.application.manage_periods import ManagePeriods
+from accura.modules.accounting.application.ports import EntityDirectory
+from accura.modules.accounting.domain.errors import EngineConfigurationError
 from accura.modules.accounting.infrastructure.python_accounting.gateway import (
     PythonAccountingGateway,
 )
@@ -13,31 +17,40 @@ from accura.modules.accounting.infrastructure.sqlalchemy.repositories import (
     SqlAlchemyJournalRepository,
     SqlAlchemyPeriodRepository,
 )
-from accura.modules.organization.public import OrganizationUseCases
+from accura.modules.audit.public import AuditSink
+from accura.platform.outbox import Outbox
+
+
+class EntityCurrencySource(Protocol):
+    def currency_for(self, entity_id: str) -> str | None: ...
 
 
 class OrganizationEntityDirectory:
-    def __init__(self, org: OrganizationUseCases) -> None:
-        self._org = org
+    """Resolves an entity's base currency through the organization module."""
+
+    def __init__(self, source: EntityCurrencySource) -> None:
+        self._source = source
 
     def get_currency_code(self, entity_id: str) -> str:
-        # Simplified: assumes caller passes a valid entity_id.
-        # In a full app, this would query the entity via the organization module.
-        # For 3B, we'll just return "XAF" as a stub or fetch from a known source.
-        return "XAF"
+        code = self._source.currency_for(entity_id)
+        if code is None:
+            raise EngineConfigurationError(f"Entity {entity_id} has no currency.")
+        return code
 
 
 def build_accounting_use_cases(
-    session: Session, org: OrganizationUseCases
+    session: Session,
+    entities: EntityDirectory,
+    audit: AuditSink,
+    outbox: Outbox,
 ) -> tuple[ManageAccounts, ManagePeriods, ManageJournals]:
     accounts = SqlAlchemyAccountRepository(session)
     periods = SqlAlchemyPeriodRepository(session)
     journals = SqlAlchemyJournalRepository(session)
-    gateway = PythonAccountingGateway()
-    entities = OrganizationEntityDirectory(org)
-
     return (
         ManageAccounts(accounts),
         ManagePeriods(periods),
-        ManageJournals(journals, accounts, periods, gateway, entities),
+        ManageJournals(
+            journals, accounts, periods, PythonAccountingGateway(), entities, audit, outbox
+        ),
     )

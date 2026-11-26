@@ -5,12 +5,37 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+import sqlalchemy as sa
 from sqlalchemy import Engine
 from webtest import TestApp
 
 from accura.bootstrap import create_app
 from accura.config import Settings
+from accura.modules.accounting.infrastructure.sqlalchemy import models as accounting_models
+from accura.modules.audit.infrastructure import persistence as audit_models
+from accura.modules.identity.infrastructure.sqlalchemy import models as identity_models
+from accura.modules.organization.infrastructure.sqlalchemy import models as organization_models
+from accura.platform import idempotency, outbox
+from accura.platform.database.base import Base
+from accura.platform.database.migrations import prepare_test_database
 from accura.platform.database.session import build_engine
+
+_MODEL_MODULES = (
+    accounting_models,
+    audit_models,
+    identity_models,
+    organization_models,
+    idempotency,
+    outbox,
+)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _postgres_schema() -> None:
+    """PostgreSQL schema comes from Alembic, never create_all."""
+    url = os.environ.get("TEST_DATABASE_URL", "")
+    if url.startswith("postgresql"):
+        prepare_test_database(url)
 
 
 @pytest.fixture
@@ -19,6 +44,19 @@ def database_url(tmp_path: Path) -> str:
     if pg:
         return pg
     return f"sqlite+pysqlite:///{tmp_path}/test.db"
+
+
+@pytest.fixture(autouse=True)
+def _sqlite_schema(database_url: str) -> None:
+    """SQLite is a disposable fast path; migrations use PG-only DDL (0005)."""
+    if database_url.startswith("postgresql"):
+        return
+    assert _MODEL_MODULES
+    engine = sa.create_engine(database_url)
+    try:
+        Base.metadata.create_all(engine)
+    finally:
+        engine.dispose()
 
 
 @pytest.fixture

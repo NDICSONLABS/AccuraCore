@@ -13,6 +13,7 @@ from accura.modules.identity.public import (
     SoDViolation,
     ThrottledError,
 )
+from accura.platform.idempotency import IdempotencyConflictError
 from accura.shared_kernel.errors import ValidationError
 
 logger = logging.getLogger(__name__)
@@ -95,3 +96,9 @@ def internal_error(exc: Exception, request: Request) -> dict[str, Any]:
     logger.exception("Unhandled application error", extra={"extra_fields": {"path": request.path}})
     request.response.status_code = 500
     return _envelope(request, "INTERNAL_SERVER_ERROR", "An unexpected error occurred.")
+
+
+@exception_view_config(IdempotencyConflictError, renderer="json")
+def idempotency_conflict(exc: IdempotencyConflictError, request: Request) -> dict[str, Any]:
+    request.response.status_code = 409
+    return _envelope(request, "IDEMPOTENCY_CONFLICT", str(exc))

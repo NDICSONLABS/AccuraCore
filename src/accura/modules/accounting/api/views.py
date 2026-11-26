@@ -7,7 +7,8 @@ from pyramid.request import Request
 from pyramid.view import view_config
 
 from accura.modules.identity.public import Permission
-from accura.platform.security.helpers import authorize, require_csrf
+from accura.platform.idempotency import IdempotencyConflictError
+from accura.platform.security.helpers import authorize, current_user_id, require_csrf
 from accura.platform.web.requests import json_object
 
 
@@ -57,11 +58,53 @@ def create_journal(request: Request) -> dict[str, Any]:
     return {"id": journal.id, "status": journal.status}
 
 
+# @view_config(route_name="accounting.journal.post", request_method="POST", renderer="json")
+# def post_journal(request: Request) -> dict[str, Any]:
+#     require_csrf(request)
+#     entity_id = request.matchdict["entity_id"]
+#     journal_id = request.matchdict["journal_id"]
+#     authorize(request, Permission.ACCOUNTING_POST, entity_id, entity_id)
+#     engine_ref = request.accounting.journals.post(request.dbsession, journal_id)
+#     return {"status": "POSTED", "engine_reference": engine_ref}
+
+
 @view_config(route_name="accounting.journal.post", request_method="POST", renderer="json")
 def post_journal(request: Request) -> dict[str, Any]:
     require_csrf(request)
     entity_id = request.matchdict["entity_id"]
     journal_id = request.matchdict["journal_id"]
+    user_id = current_user_id(request)
     authorize(request, Permission.ACCOUNTING_POST, entity_id, entity_id)
-    engine_ref = request.accounting.journals.post(request.dbsession, journal_id)
-    return {"status": "POSTED", "engine_reference": engine_ref}
+
+    guard = request.idempotency
+    key = request.headers.get("Idempotency-Key")
+    body = json_object(request) if key else None
+    if key:
+        request_hash = guard.hash_body(body)
+        existing = guard.find(entity_id, user_id, "journal.post", key)
+        if existing is not None:
+            if existing.request_hash != request_hash:
+                raise IdempotencyConflictError("Key reused with different payload.")
+            request.response.headers["Idempotency-Replayed"] = "true"
+            response: dict[str, Any] = existing.response_json
+            return response
+
+    engine_ref = request.accounting.journals.post(request.dbsession, journal_id, user_id)
+    response = {"status": "POSTED", "engine_reference": engine_ref}
+    if key:
+        guard.record(entity_id, user_id, "journal.post", key, request_hash, response)
+    return response
+
+
+@view_config(route_name="accounting.journal.reverse", request_method="POST", renderer="json")
+def reverse_journal(request: Request) -> dict[str, Any]:
+    require_csrf(request)
+    entity_id = request.matchdict["entity_id"]
+    journal_id = request.matchdict["journal_id"]
+    user_id = current_user_id(request)
+    authorize(request, Permission.ACCOUNTING_REVERSE, entity_id, entity_id)
+    data = json_object(request)
+    reversal = request.accounting.journals.reverse(
+        request.dbsession, journal_id, str(data.get("reason", "")), user_id
+    )
+    return {"reversal_id": reversal.id, "status": reversal.status.value}

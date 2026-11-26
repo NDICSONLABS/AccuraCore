@@ -34,6 +34,7 @@ dev = [
 [project.scripts]
 accura-serve = "accura.bootstrap:serve"
 accura-seed = "accura.cli:seed_demo"
+accura-consume-outbox = "accura.cli:consume_outbox_command"
 
 [project.entry-points."paste.app_factory"]
 main = "accura:main"

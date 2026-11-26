@@ -93,6 +93,21 @@ class SqlAlchemyJournalRepository:
     def __init__(self, session: Session) -> None:
         self._s = session
 
+    @staticmethod
+    def _to_domain(m: JournalModel) -> Journal:
+        lines = [JournalLine(line.account_id, line.debit, line.credit) for line in m.lines]
+        return Journal(
+            m.id,
+            m.entity_id,
+            m.reference,
+            m.date,
+            m.narration,
+            JournalStatus(m.status),
+            lines,
+            m.engine_reference,
+            m.reverses_id,
+        )
+
     def save(self, journal: Journal) -> None:
         m = self._s.get(JournalModel, journal.id)
         if m is None:
@@ -104,9 +119,11 @@ class SqlAlchemyJournalRepository:
         m.narration = journal.narration
         m.status = journal.status.value
         m.engine_reference = journal.engine_reference
+        m.reverses_id = journal.reverses_id
 
         for db_line in list(m.lines):
             self._s.delete(db_line)
+        self._s.flush()
         for domain_line in journal.lines:
             self._s.add(
                 JournalLineModel(
@@ -121,35 +138,13 @@ class SqlAlchemyJournalRepository:
 
     def get(self, journal_id: str) -> Journal | None:
         m = self._s.get(JournalModel, journal_id)
-        if m is None:
-            return None
-        lines = [JournalLine(line.account_id, line.debit, line.credit) for line in m.lines]
-        return Journal(
-            m.id,
-            m.entity_id,
-            m.reference,
-            m.date,
-            m.narration,
-            JournalStatus(m.status),
-            lines,
-            m.engine_reference,
-        )
+        return self._to_domain(m) if m else None
+
+    def get_for_update(self, journal_id: str) -> Journal | None:
+        stmt = sa.select(JournalModel).where(JournalModel.id == journal_id).with_for_update()
+        m = self._s.execute(stmt).scalar_one_or_none()
+        return self._to_domain(m) if m else None
 
     def list_by_entity(self, entity_id: str) -> Sequence[Journal]:
         stmt = sa.select(JournalModel).where(JournalModel.entity_id == entity_id)
-        out = []
-        for m in self._s.execute(stmt).scalars():
-            lines = [JournalLine(line.account_id, line.debit, line.credit) for line in m.lines]
-            out.append(
-                Journal(
-                    m.id,
-                    m.entity_id,
-                    m.reference,
-                    m.date,
-                    m.narration,
-                    JournalStatus(m.status),
-                    lines,
-                    m.engine_reference,
-                )
-            )
-        return out
+        return [self._to_domain(m) for m in self._s.execute(stmt).scalars()]

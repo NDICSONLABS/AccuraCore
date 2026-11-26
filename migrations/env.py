@@ -13,11 +13,13 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# F-07 / ADR-0001 CT-11: both application and engine schemas are migration-owned.
 target_metadata = [Base.metadata, AccountingBase.metadata]
 
 
 def _get_url() -> str:
+    override = config.get_main_option("sqlalchemy.url", "")
+    if override and not override.startswith("driver://"):
+        return override
     return Settings().database_url
 
 

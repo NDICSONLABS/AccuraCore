@@ -60,3 +60,15 @@ def seed_demo() -> None:
     if settings.app_env == "prod":
         raise SystemExit("Refusing to seed demo data in production.")
     print(json.dumps(seed(settings)))
+
+
+def consume_outbox_command() -> None:
+    from accura.platform.outbox import consume_outbox
+
+    settings = load_settings()
+    engine = build_engine(settings)
+    factory = build_session_factory(engine)
+    with session_scope(factory) as session:
+        published = consume_outbox(session)
+    engine.dispose()
+    print(json.dumps({"published": published}))
