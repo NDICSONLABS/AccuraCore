@@ -10,6 +10,7 @@ from accura.modules.accounting.infrastructure.factory import (
     OrganizationEntityDirectory,
     build_accounting_use_cases,
 )
+from accura.modules.accounting.public import AccountingUseCases
 from accura.modules.audit.public import RecordingAuditSink, SqlAlchemyAuditStore
 from accura.modules.identity.public import (
     SESSION_COOKIE_NAME,
@@ -44,36 +45,42 @@ def wire_services(config: Configurator) -> None:
     config.add_request_method(_dbsession, "dbsession", reify=True)
 
     def identity(request: Request) -> IdentityUseCases:
-        return build_identity_use_cases(request.dbsession, settings.session_ttl_hours)
+        session: Session = request.dbsession
+        return build_identity_use_cases(session, settings.session_ttl_hours)
 
     def organization(request: Request) -> OrganizationUseCases:
-        return build_organization_use_cases(
-            request.dbsession, SqlAlchemyUserDirectory(request.dbsession)
-        )
+        session: Session = request.dbsession
+        return build_organization_use_cases(session, SqlAlchemyUserDirectory(session))
 
     def audit(request: Request) -> RecordingAuditSink:
-        store = SqlAlchemyAuditStore(request.dbsession)
-        return RecordingAuditSink(store, getattr(request, "correlation_id", None))
+        session: Session = request.dbsession
+        return RecordingAuditSink(
+            SqlAlchemyAuditStore(session), getattr(request, "correlation_id", None)
+        )
 
     def outbox(request: Request) -> Outbox:
-        return Outbox(request.dbsession)
+        session: Session = request.dbsession
+        return Outbox(session)
 
     def idempotency(request: Request) -> IdempotencyGuard:
-        return IdempotencyGuard(request.dbsession)
+        session: Session = request.dbsession
+        return IdempotencyGuard(session)
 
-    def accounting(request: Request) -> object:
+    def accounting(request: Request) -> AccountingUseCases:
+        session: Session = request.dbsession
+        org: OrganizationUseCases = request.organization
+        sink: RecordingAuditSink = request.audit
+        bus: Outbox = request.outbox
         return build_accounting_use_cases(
-            request.dbsession,
-            OrganizationEntityDirectory(request.organization.manage_entities),
-            request.audit,
-            request.outbox,
+            session, OrganizationEntityDirectory(org.manage_entities), sink, bus
         )
 
     def auth_record(request: Request) -> SessionRecord | None:
         token: str | None = request.cookies.get(SESSION_COOKIE_NAME)
         if not token:
             return None
-        rec: SessionRecord | None = request.identity.authenticate.session_for_token(token)
+        services: IdentityUseCases = request.identity
+        rec: SessionRecord | None = services.authenticate.session_for_token(token)
         return rec
 
     config.add_request_method(identity, "identity", reify=True)

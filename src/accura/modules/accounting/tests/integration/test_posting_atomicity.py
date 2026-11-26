@@ -8,12 +8,10 @@ import pytest
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
-from accura.modules.accounting.application.manage_accounts import ManageAccounts
-from accura.modules.accounting.application.manage_journals import ManageJournals
-from accura.modules.accounting.application.manage_periods import ManagePeriods
 from accura.modules.accounting.domain.accounts import AccountType
 from accura.modules.accounting.infrastructure import factory as accounting_factory
 from accura.modules.accounting.infrastructure.python_accounting import harness
+from accura.modules.accounting.public import AccountingUseCases
 from accura.modules.audit.public import AuditSink, RecordingAuditSink, SqlAlchemyAuditStore
 from accura.platform.database.session import build_session_factory, session_scope
 from accura.platform.outbox import Outbox
@@ -38,9 +36,7 @@ class FailingAuditSink:
         raise RuntimeError("audit failure injected")
 
 
-def _use_cases(
-    session: Session, audit: AuditSink
-) -> tuple[ManageAccounts, ManagePeriods, ManageJournals]:
+def _use_cases(session: Session, audit: AuditSink) -> AccountingUseCases:
     return accounting_factory.build_accounting_use_cases(
         session, StubEntities(), audit, Outbox(session)
     )
@@ -58,18 +54,18 @@ def test_audit_failure_rolls_back_ledger_and_journal(
     factory = build_session_factory(engine)
 
     with session_scope(factory) as s:
-        accounts, periods, _ = _use_cases(s, _real_audit(s))
+        uc = _use_cases(s, _real_audit(s))
         entity_id = generate_uuid()
-        cash = accounts.create(entity_id, "521", "Cash", AccountType.ASSET)
-        rev = accounts.create(entity_id, "701", "Revenue", AccountType.INCOME)
-        period = periods.create(
+        cash = uc.accounts.create(entity_id, "521", "Cash", AccountType.ASSET)
+        rev = uc.accounts.create(entity_id, "701", "Revenue", AccountType.INCOME)
+        period = uc.periods.create(
             entity_id, f"P-{generate_uuid()[:8]}", date(2026, 2, 1), date(2026, 2, 28)
         )
-        periods.open(period.id)
+        uc.periods.open(period.id)
 
     with session_scope(factory) as s:
-        _, _, journals = _use_cases(s, _real_audit(s))
-        draft = journals.create_draft(
+        uc = _use_cases(s, _real_audit(s))
+        draft = uc.journals.create_draft(
             entity_id,
             f"AT-{generate_uuid()[:8]}",
             date(2026, 2, 10),
@@ -81,12 +77,12 @@ def test_audit_failure_rolls_back_ledger_and_journal(
         )
 
     with pytest.raises(RuntimeError), session_scope(factory) as s:
-        _, _, journals = _use_cases(s, FailingAuditSink())
-        journals.post(s, draft.id, "actor-1")
+        uc = _use_cases(s, FailingAuditSink())
+        uc.journals.post(s, draft.id, "actor-1")
 
     assert harness.ledger_row_count(engine) == before
     with session_scope(factory) as s:
-        _, _, journals = _use_cases(s, _real_audit(s))
-        stored = journals.get(entity_id, draft.id)
+        uc = _use_cases(s, _real_audit(s))
+        stored = uc.journals.get(entity_id, draft.id)
         assert stored is not None
         assert stored.status.value == "DRAFT"

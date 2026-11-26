@@ -4,9 +4,11 @@ from collections.abc import Sequence
 from datetime import date
 
 import sqlalchemy as sa
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from accura.modules.accounting.domain.accounts import Account, AccountType
+from accura.modules.accounting.domain.errors import JournalAlreadyReversedError
 from accura.modules.accounting.domain.journals import Journal, JournalLine, JournalStatus
 from accura.modules.accounting.domain.periods import Period, PeriodStatus
 from accura.modules.accounting.infrastructure.sqlalchemy.models import (
@@ -134,7 +136,16 @@ class SqlAlchemyJournalRepository:
                     credit=domain_line.credit,
                 )
             )
-        self._s.flush()
+        try:
+            self._s.flush()
+        except IntegrityError as exc:
+            if journal.reverses_id is not None:
+                raise JournalAlreadyReversedError("Journal has already been reversed.") from exc
+            raise
+
+    def has_reversal(self, journal_id: str) -> bool:
+        stmt = sa.select(JournalModel.id).where(JournalModel.reverses_id == journal_id)
+        return self._s.execute(stmt).first() is not None
 
     def get(self, journal_id: str) -> Journal | None:
         m = self._s.get(JournalModel, journal_id)

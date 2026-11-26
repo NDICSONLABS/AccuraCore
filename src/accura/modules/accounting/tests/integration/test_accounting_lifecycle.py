@@ -8,9 +8,6 @@ import pytest
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
-from accura.modules.accounting.application.manage_accounts import ManageAccounts
-from accura.modules.accounting.application.manage_journals import ManageJournals
-from accura.modules.accounting.application.manage_periods import ManagePeriods
 from accura.modules.accounting.domain.accounts import AccountType
 from accura.modules.accounting.domain.errors import (
     PostedJournalImmutableError,
@@ -18,6 +15,7 @@ from accura.modules.accounting.domain.errors import (
 )
 from accura.modules.accounting.infrastructure import factory as accounting_factory
 from accura.modules.accounting.infrastructure.python_accounting import harness
+from accura.modules.accounting.public import AccountingUseCases
 from accura.modules.audit.public import RecordingAuditSink, SqlAlchemyAuditStore
 from accura.platform.database.session import build_session_factory, session_scope
 from accura.platform.outbox import Outbox
@@ -39,7 +37,7 @@ def accounting_session(
         yield s
 
 
-def _use_cases(session: Session) -> tuple[ManageAccounts, ManagePeriods, ManageJournals]:
+def _use_cases(session: Session) -> AccountingUseCases:
     return accounting_factory.build_accounting_use_cases(
         session,
         StubEntities(),
@@ -49,17 +47,17 @@ def _use_cases(session: Session) -> tuple[ManageAccounts, ManagePeriods, ManageJ
 
 
 def test_lifecycle_draft_to_posted(accounting_session: Session) -> None:
-    accounts, periods, journals = _use_cases(accounting_session)
+    uc = _use_cases(accounting_session)
     entity_id = generate_uuid()
 
-    cash = accounts.create(entity_id, "521", "Cash", AccountType.ASSET)
-    rev = accounts.create(entity_id, "701", "Revenue", AccountType.INCOME)
-    period = periods.create(
+    cash = uc.accounts.create(entity_id, "521", "Cash", AccountType.ASSET)
+    rev = uc.accounts.create(entity_id, "701", "Revenue", AccountType.INCOME)
+    period = uc.periods.create(
         entity_id, f"P-{generate_uuid()[:8]}", date(2026, 1, 1), date(2026, 1, 31)
     )
-    periods.open(period.id)
+    uc.periods.open(period.id)
 
-    draft = journals.create_draft(
+    draft = uc.journals.create_draft(
         entity_id,
         f"INV-{generate_uuid()[:8]}",
         date(2026, 1, 15),
@@ -71,27 +69,27 @@ def test_lifecycle_draft_to_posted(accounting_session: Session) -> None:
     )
     assert draft.status.value == "DRAFT"
 
-    engine_ref = journals.post(accounting_session, draft.id, "actor-1")
+    engine_ref = uc.journals.post(accounting_session, draft.id, "actor-1")
     assert engine_ref
 
-    posted = journals.get(entity_id, draft.id)
+    posted = uc.journals.get(entity_id, draft.id)
     assert posted is not None
     assert posted.status.value == "POSTED"
     with pytest.raises(PostedJournalImmutableError):
-        journals.post(accounting_session, posted.id, "actor-1")
+        uc.journals.post(accounting_session, posted.id, "actor-1")
 
 
 def test_unbalanced_journal_rejected(accounting_session: Session) -> None:
-    accounts, periods, journals = _use_cases(accounting_session)
+    uc = _use_cases(accounting_session)
     entity_id = generate_uuid()
-    cash = accounts.create(entity_id, "521", "Cash", AccountType.ASSET)
-    period = periods.create(
+    cash = uc.accounts.create(entity_id, "521", "Cash", AccountType.ASSET)
+    period = uc.periods.create(
         entity_id, f"P-{generate_uuid()[:8]}", date(2026, 1, 1), date(2026, 1, 31)
     )
-    periods.open(period.id)
+    uc.periods.open(period.id)
 
     with pytest.raises(UnbalancedJournalError):
-        journals.create_draft(
+        uc.journals.create_draft(
             entity_id,
             f"BAD-{generate_uuid()[:8]}",
             date(2026, 1, 15),

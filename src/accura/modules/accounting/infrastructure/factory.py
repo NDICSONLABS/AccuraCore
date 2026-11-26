@@ -8,6 +8,7 @@ from accura.modules.accounting.application.manage_accounts import ManageAccounts
 from accura.modules.accounting.application.manage_journals import ManageJournals
 from accura.modules.accounting.application.manage_periods import ManagePeriods
 from accura.modules.accounting.application.ports import EntityDirectory
+from accura.modules.accounting.application.use_cases import AccountingUseCases
 from accura.modules.accounting.domain.errors import EngineConfigurationError
 from accura.modules.accounting.infrastructure.python_accounting.gateway import (
     PythonAccountingGateway,
@@ -43,14 +44,14 @@ def build_accounting_use_cases(
     entities: EntityDirectory,
     audit: AuditSink,
     outbox: Outbox,
-) -> tuple[ManageAccounts, ManagePeriods, ManageJournals]:
+) -> AccountingUseCases:
     accounts = SqlAlchemyAccountRepository(session)
     periods = SqlAlchemyPeriodRepository(session)
     journals = SqlAlchemyJournalRepository(session)
-    return (
-        ManageAccounts(accounts),
-        ManagePeriods(periods),
-        ManageJournals(
+    return AccountingUseCases(
+        accounts=ManageAccounts(accounts),
+        periods=ManagePeriods(periods),
+        journals=ManageJournals(
             journals, accounts, periods, PythonAccountingGateway(), entities, audit, outbox
         ),
     )

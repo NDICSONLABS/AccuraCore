@@ -4,7 +4,8 @@ import dataclasses
 from collections.abc import Sequence
 from datetime import date
 from decimal import Decimal
-from typing import Any
+
+from sqlalchemy.orm import Session
 
 from accura.modules.accounting.application.ports import (
     AccountingGateway,
@@ -14,6 +15,7 @@ from accura.modules.accounting.application.ports import (
     PeriodRepository,
 )
 from accura.modules.accounting.domain.errors import (
+    JournalAlreadyReversedError,
     PeriodClosedError,
     PostedJournalImmutableError,
     UnbalancedJournalError,
@@ -65,7 +67,7 @@ class ManageJournals:
         if period.status != PeriodStatus.OPEN:
             raise PeriodClosedError(f"Period {period.name} is {period.status}.")
 
-    def _engine_ids(self, session: Any, journal: Journal) -> dict[str, int]:
+    def _engine_ids(self, session: Session, journal: Journal) -> dict[str, int]:
         currency_code = self._entities.get_currency_code(journal.entity_id)
         engine_ids: dict[str, int] = {}
         for line in journal.lines:
@@ -104,7 +106,7 @@ class ManageJournals:
         self._journals.save(journal)
         return journal
 
-    def post(self, session: Any, journal_id: str, actor_user_id: str) -> str:
+    def post(self, session: Session, journal_id: str, actor_user_id: str) -> str:
         journal = self._journals.get_for_update(journal_id)
         if journal is None:
             raise ValidationError("Journal not found.")
@@ -142,12 +144,16 @@ class ManageJournals:
         )
         return engine_ref
 
-    def reverse(self, session: Any, journal_id: str, reason: str, actor_user_id: str) -> Journal:
+    def reverse(
+        self, session: Session, journal_id: str, reason: str, actor_user_id: str
+    ) -> Journal:
         original = self._journals.get_for_update(journal_id)
         if original is None:
             raise ValidationError("Journal not found.")
         if original.status != JournalStatus.POSTED:
             raise ValidationError("Only posted journals can be reversed.")
+        if self._journals.has_reversal(original.id):
+            raise JournalAlreadyReversedError("Journal has already been reversed.")
         mirrored = [
             JournalLine(line.account_id, line.credit, line.debit) for line in original.lines
         ]

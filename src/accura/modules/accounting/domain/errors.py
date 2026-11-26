@@ -4,10 +4,7 @@ from accura.shared_kernel.errors import DomainError
 
 
 class AccountingError(DomainError):
-    """
-    Base exception for accounting domain violations.
-    Stable application error for any accounting-engine failure.
-    """
+    """Base exception for accounting domain violations."""
 
 
 class AccountNotFoundError(AccountingError):
@@ -23,17 +20,11 @@ class JournalNotFoundError(AccountingError):
 
 
 class UnbalancedJournalError(AccountingError):
-    """
-    Debits must equal credits.
-    Journal lines do not form a valid balanced entry.
-    """
+    """Debits must equal credits."""
 
 
 class PeriodClosedError(AccountingError):
-    """
-    Cannot post to a closed or locked period.
-    Posting rejected because the accounting period is closed.
-    """
+    """Cannot post to a closed or locked period."""
 
 
 class DraftJournalImmutableError(AccountingError):
@@ -41,23 +32,24 @@ class DraftJournalImmutableError(AccountingError):
 
 
 class PostedJournalImmutableError(AccountingError):
-    """
-    Posted journals cannot be deleted or unposted.
-    A posted journal may not be modified.
-    """
+    """Posted journals cannot be deleted or unposted."""
 
 
-class InvalidPostingDateError(AccountingError):
-    """Posting date is not acceptable for the target period."""
-
-
-class AmountOutOfRangeError(AccountingError):
-    """Amount exceeds the engine's storable magnitude (DECIMAL(13,4), D-09)."""
-
-
-class EngineConfigurationError(AccountingError):
-    """Engine entity/session context is missing or inconsistent."""
+class JournalAlreadyReversedError(AccountingError):
+    """A posted journal may be reversed at most once."""
 
 
 class AccountingEngineError(AccountingError):
     """Stable application error for any accounting-engine failure."""
+
+
+class InvalidPostingDateError(AccountingEngineError):
+    """Posting date is not acceptable for the target period."""
+
+
+class AmountOutOfRangeError(AccountingEngineError):
+    """Amount exceeds the engine's storable magnitude (DECIMAL(13,4), D-09)."""
+
+
+class EngineConfigurationError(AccountingEngineError):
+    """Engine entity/session context is missing or inconsistent."""

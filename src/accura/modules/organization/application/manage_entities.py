@@ -62,3 +62,8 @@ class ManageEntities:
         """Internal lookup for the accounting module (no org scoping required)."""
         entity = self._ports.store.get_entity(entity_id)
         return entity.currency_code if entity is not None else None
+
+    def org_for(self, entity_id: str) -> str | None:
+        """Owning organization for an entity (internal authorization lookup)."""
+        entity = self._ports.store.get_entity(entity_id)
+        return entity.org_id if entity is not None else None

@@ -4,17 +4,19 @@ from typing import Any
 
 from pyramid.request import Request
 from pyramid.view import view_config
+from sqlalchemy.orm import Session
 
 from accura.modules.audit.public import SqlAlchemyAuditStore
 from accura.modules.identity.public import Permission
-from accura.platform.security.helpers import authorize
+from accura.platform.security.helpers import authorize_entity
 
 
 @view_config(route_name="audit.list", request_method="GET", renderer="json")
 def list_audit_events(request: Request) -> dict[str, Any]:
     entity_id = request.matchdict["entity_id"]
-    authorize(request, Permission.AUDIT_VIEW, entity_id, entity_id)
-    store = SqlAlchemyAuditStore(request.dbsession)
+    authorize_entity(request, Permission.AUDIT_VIEW, entity_id)
+    session: Session = request.dbsession
+    store = SqlAlchemyAuditStore(session)
     events = store.list_for_entity(entity_id)
     return {
         "events": [
