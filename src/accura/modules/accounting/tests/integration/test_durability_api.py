@@ -236,3 +236,38 @@ def test_concurrent_duplicate_post_has_single_effect(
         uc = _read_use_cases(s)
         posted = [j for j in uc.journals.list(ids["entity_id"]) if j.status is JournalStatus.POSTED]
     assert len(posted) == 1
+
+
+def test_concurrent_duplicate_reversal_has_single_effect(
+    contract_engine: tuple[Engine, harness.EngineFixture], api: TestApp
+) -> None:
+    """Two simultaneous reversals of one journal produce exactly one reversal."""
+    engine, _ = contract_engine
+    ids = _seed(engine)
+    headers = _login(api, ids["email"])
+    api.post_json(_post_url(ids), {}, headers=headers)
+    barrier = threading.Barrier(2)
+
+    def attempt() -> int:
+        barrier.wait(timeout=10)
+        resp = api.post_json(
+            _reverse_url(ids),
+            {"reason": "race"},
+            headers=headers,
+            expect_errors=True,
+        )
+        return int(resp.status_code)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        codes = sorted(pool.map(lambda _: attempt(), range(2)))
+
+    assert codes == [200, 409]
+
+    factory = build_session_factory(engine)
+    with session_scope(factory) as s:
+        uc = _read_use_cases(s)
+        journals = uc.journals.list(ids["entity_id"])
+    reversals = [j for j in journals if j.reverses_id == ids["journal_id"]]
+    assert len(reversals) == 1
+    assert reversals[0].status is JournalStatus.POSTED
+    assert len(journals) == 2
