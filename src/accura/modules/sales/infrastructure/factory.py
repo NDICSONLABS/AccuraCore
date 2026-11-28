@@ -7,19 +7,25 @@ from sqlalchemy.orm import Session
 
 from accura.modules.accounting.public import PostJournalOnBehalf
 from accura.modules.audit.public import AuditSink
+from accura.modules.sales.application.manage_credit_notes import ManageCreditNotes
 from accura.modules.sales.application.manage_customers import ManageCustomers
 from accura.modules.sales.application.manage_invoices import ManageInvoices
 from accura.modules.sales.application.manage_posting_config import ManagePostingConfig
+from accura.modules.sales.application.manage_receipts import ManageReceipts
 from accura.modules.sales.application.ports import AccountDirectory, EntitySettings
 from accura.modules.sales.infrastructure.accounting_gateway import (
     AccountingLedgerGateway,
 )
 from accura.modules.sales.infrastructure.sqlalchemy.repositories import (
+    SqlAlchemyCreditNoteRepository,
     SqlAlchemyCustomerRepository,
     SqlAlchemyInvoiceRepository,
     SqlAlchemyPostingConfigRepository,
+    SqlAlchemyReceiptAllocationRepository,
+    SqlAlchemyReceiptRepository,
 )
 from accura.platform.outbox import Outbox
+from accura.shared_kernel.errors import ValidationError
 
 
 class EntitySettingsSource(Protocol):
@@ -38,8 +44,6 @@ class OrganizationEntitySettings:
     def currency_code(self, entity_id: str) -> str:
         code = self._source.currency_for(entity_id)
         if code is None:
-            from accura.shared_kernel.errors import ValidationError
-
             raise ValidationError("Entity not found.")
         return code
 
@@ -60,6 +64,8 @@ class SalesUseCases:
     customers: ManageCustomers
     invoices: ManageInvoices
     posting_config: ManagePostingConfig
+    credit_notes: ManageCreditNotes
+    receipts: ManageReceipts
 
 
 def build_sales_use_cases(
@@ -73,16 +79,38 @@ def build_sales_use_cases(
     customers = SqlAlchemyCustomerRepository(session)
     invoices = SqlAlchemyInvoiceRepository(session)
     configs = SqlAlchemyPostingConfigRepository(session)
+    credit_notes = SqlAlchemyCreditNoteRepository(session)
+    receipts = SqlAlchemyReceiptRepository(session)
+    allocations = SqlAlchemyReceiptAllocationRepository(session)
+    ledger = AccountingLedgerGateway(posting)
     return SalesUseCases(
         customers=ManageCustomers(customers),
         posting_config=ManagePostingConfig(configs, accounts),
         invoices=ManageInvoices(
-            invoices,
+            invoices, customers, configs, accounts, settings, ledger, audit, outbox
+        ),
+        credit_notes=ManageCreditNotes(
+            credit_notes,
             customers,
+            invoices,
+            allocations,
             configs,
             accounts,
             settings,
-            AccountingLedgerGateway(posting),
+            ledger,
+            audit,
+            outbox,
+        ),
+        receipts=ManageReceipts(
+            receipts,
+            allocations,
+            customers,
+            invoices,
+            credit_notes,
+            configs,
+            accounts,
+            settings,
+            ledger,
             audit,
             outbox,
         ),

@@ -90,3 +90,24 @@ Nothing here is silently decided in code. Each item is configurable or gated.
 - D-17 (PROD/ACCT) Sign-off on ADR-0001 (conditional engine adoption + fallback) and
   ADR-0002 (no ziggurat).
 - D-18 (PROD/LEGAL) File storage location, export retention, download TTLs.
+
+## Resolved — product owner, 2026-11-26
+
+### D-13 Unallocated cash treatment — RESOLVED
+Default: unallocated receipt cash credits Accounts Receivable, producing a credit
+balance on the customer control account. Per-entity option
+`unallocated_cash_to_advances` reclassifies the unallocated portion to a Customer
+Advances liability account instead.
+
+Consequence: in default mode AR control != sum of open invoice balances. Unallocated
+customer cash must be reported as a separate derived figure so receivables remain
+reconcilable. Statutory presentation reclassification (SYCEBUNOL asset line BD vs
+liability line DG, accounts 41 / 419) is a Phase 7 reporting concern, not a posting rule.
+
+### D-14 Receipt approval workflow — RESOLVED
+Receipts post directly from DRAFT. No approval state, no separation-of-duties check.
+Atomicity, idempotency, immutability and reversal still apply.
+
+Scope limit: post-posting allocation is permitted in default mode (sub-ledger only,
+no GL effect). In advances mode it is blocked in Phase 5B because it requires an
+Advances->AR reclassification journal that has not been specified.

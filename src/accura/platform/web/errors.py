@@ -26,8 +26,12 @@ from accura.modules.identity.public import (
     ThrottledError,
 )
 from accura.modules.sales.public import (
+    AllocationError,
+    CreditLimitExceededError,
+    CreditNoteStateError,
     InvoiceStateError,
     PostingConfigMissingError,
+    ReceiptStateError,
     SeparationOfDutiesError,
 )
 from accura.platform.idempotency import IdempotencyConflictError
@@ -165,3 +169,27 @@ def posting_config_missing(exc: PostingConfigMissingError, request: Request) -> 
 def sod_invoice(exc: SeparationOfDutiesError, request: Request) -> dict[str, Any]:
     request.response.status_code = 403
     return _envelope(request, "SEPARATION_OF_DUTIES", str(exc))
+
+
+@exception_view_config(CreditNoteStateError, renderer="json")
+def credit_note_state(exc: CreditNoteStateError, request: Request) -> dict[str, Any]:
+    request.response.status_code = 409
+    return _envelope(request, "CREDIT_NOTE_STATE", str(exc))
+
+
+@exception_view_config(ReceiptStateError, renderer="json")
+def receipt_state(exc: ReceiptStateError, request: Request) -> dict[str, Any]:
+    request.response.status_code = 409
+    return _envelope(request, "RECEIPT_STATE", str(exc))
+
+
+@exception_view_config(AllocationError, renderer="json")
+def allocation_limit(exc: AllocationError, request: Request) -> dict[str, Any]:
+    request.response.status_code = 409
+    return _envelope(request, "ALLOCATION_LIMIT", str(exc))
+
+
+@exception_view_config(CreditLimitExceededError, renderer="json")
+def credit_limit(exc: CreditLimitExceededError, request: Request) -> dict[str, Any]:
+    request.response.status_code = 409
+    return _envelope(request, "CREDIT_LIMIT", str(exc))

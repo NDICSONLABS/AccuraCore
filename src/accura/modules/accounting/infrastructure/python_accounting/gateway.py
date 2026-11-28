@@ -68,9 +68,14 @@ class PythonAccountingGateway:
     ) -> str:
         """Post a balanced journal as a compound engine JournalEntry.
 
-        The first line is the main-account posting (main_account_amount + credited);
-        remaining lines are LineItems that keep their own side. Compound mode does not
-        auto-flip line sides, so each LineItem's credited flag is set explicitly.
+        Line 0 is the main-account posting; lines 1..n are LineItems keeping their
+        own side (compound mode does not auto-flip).
+
+        Ordering constraint: python-accounting validates every new/dirty model on
+        each flush. All LineItems must therefore be persisted BEFORE any is attached
+        to entry.line_items, and no flush may occur while the collection is partially
+        populated -- otherwise the entry is validated mid-build and rejected as
+        unbalanced.
         """
         try:
             with engine_work(session, journal.entity_id) as acc:
@@ -88,6 +93,8 @@ class PythonAccountingGateway:
                 )
                 acc.add(entry)
                 acc.flush()
+
+                items: list[LineItem] = []
                 for line in journal.lines[1:]:
                     amount = line.debit if line.debit > 0 else line.credit
                     item = LineItem(
@@ -99,8 +106,13 @@ class PythonAccountingGateway:
                         entity_id=acc.entity.id,
                     )
                     acc.add(item)
+                    items.append(item)
+                if items:
                     acc.flush()
+
+                for item in items:
                     entry.line_items.add(item)
+
                 entry.post(acc)
                 return str(entry.transaction_no)
         except Exception as exc:

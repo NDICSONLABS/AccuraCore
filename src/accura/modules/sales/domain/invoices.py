@@ -57,6 +57,8 @@ class Invoice:
 class PostingConfig:
     entity_id: str
     receivable_account_id: str
+    advances_account_id: str | None = None
+    unallocated_to_advances: bool = False
 
 
 def validate_dates(issue_date: date, due_date: date) -> None:

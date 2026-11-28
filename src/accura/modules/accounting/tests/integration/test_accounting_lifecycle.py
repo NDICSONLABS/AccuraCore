@@ -96,3 +96,34 @@ def test_unbalanced_journal_rejected(accounting_session: Session) -> None:
             "Unbalanced",
             [{"account_id": cash.id, "debit": Decimal("100.00"), "credit": Decimal("0")}],
         )
+
+
+def test_multi_line_compound_journal_posts(accounting_session: Session) -> None:
+    uc = _use_cases(accounting_session)
+    entity_id = generate_uuid()
+    bank = uc.accounts.create(entity_id, "521", "Bank", AccountType.ASSET)
+    cash = uc.accounts.create(entity_id, "571", "Cash", AccountType.ASSET)
+    sales = uc.accounts.create(entity_id, "701", "Sales", AccountType.INCOME)
+    other = uc.accounts.create(entity_id, "702", "Other income", AccountType.INCOME)
+    period = uc.periods.create(
+        entity_id, f"P-{generate_uuid()[:8]}", date(2026, 6, 1), date(2026, 6, 30)
+    )
+    uc.periods.open(period.id)
+
+    journal = uc.journals.create_draft(
+        entity_id,
+        f"MULTI-{generate_uuid()[:8]}",
+        date(2026, 6, 15),
+        "multi-line compound",
+        [
+            {"account_id": bank.id, "debit": Decimal("300"), "credit": Decimal("0")},
+            {"account_id": cash.id, "debit": Decimal("200"), "credit": Decimal("0")},
+            {"account_id": sales.id, "debit": Decimal("0"), "credit": Decimal("400")},
+            {"account_id": other.id, "debit": Decimal("0"), "credit": Decimal("100")},
+        ],
+    )
+    assert uc.journals.post(accounting_session, journal.id, "actor-1")
+    stored = uc.journals.get(entity_id, journal.id)
+    assert stored is not None
+    assert stored.total_debits() == Decimal("500.0000")
+    assert stored.total_credits() == Decimal("500.0000")
