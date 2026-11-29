@@ -25,3 +25,11 @@ class PurchasingPostingConfigMissingError(PurchasingError):
 
 class DebitLimitExceededError(PurchasingError):
     """Debit note would reduce the bill below zero."""
+
+
+class PaymentStateError(PurchasingError):
+    """Requested transition is not allowed from the current payment status."""
+
+
+class PaymentAllocationError(PurchasingError):
+    """Allocation exceeds the payment remainder or the bill outstanding balance."""

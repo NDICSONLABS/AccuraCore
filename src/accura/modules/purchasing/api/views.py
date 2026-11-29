@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import date
+from decimal import Decimal
 from typing import Any
 
 from pyramid.request import Request
@@ -251,3 +252,156 @@ def post_debit_note(request: Request) -> dict[str, Any]:
         }
 
     return _idempotent(request, entity_id, "purchasing.debit_note.post", action)
+
+
+@view_config(
+    route_name="purchasing.posting_config.prepayments",
+    request_method="POST",
+    renderer="json",
+)
+def set_prepayments_config(request: Request) -> dict[str, Any]:
+    require_csrf(request)
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.ENTITY_MANAGE, entity_id)
+    services: PurchasingUseCases = request.purchasing
+    data = json_object(request)
+    raw = data.get("prepayments_account_id")
+    config = services.posting_config.set_prepayments(
+        entity_id, raw if isinstance(raw, str) else None, bool(data.get("enabled", False))
+    )
+    return {
+        "prepayments_account_id": config.prepayments_account_id,
+        "unallocated_to_prepayments": config.unallocated_to_prepayments,
+    }
+
+
+@view_config(
+    route_name="purchasing.posting_config.payment_approval",
+    request_method="POST",
+    renderer="json",
+)
+def set_payment_approval_config(request: Request) -> dict[str, Any]:
+    require_csrf(request)
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.ENTITY_MANAGE, entity_id)
+    services: PurchasingUseCases = request.purchasing
+    data = json_object(request)
+    config = services.posting_config.set_payment_approval(
+        entity_id, bool(data.get("required", True))
+    )
+    return {"payment_approval_required": config.payment_approval_required}
+
+
+@view_config(route_name="purchasing.bill.outstanding", request_method="GET", renderer="json")
+def bill_outstanding_view(request: Request) -> dict[str, Any]:
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.PURCHASING_MANAGE, entity_id)
+    services: PurchasingUseCases = request.purchasing
+    amount = services.payments.outstanding(entity_id, request.matchdict["bill_id"])
+    return {"outstanding": str(amount)}
+
+
+@view_config(route_name="purchasing.payments", request_method="POST", renderer="json")
+def create_payment(request: Request) -> dict[str, Any]:
+    require_csrf(request)
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.PURCHASING_MANAGE, entity_id)
+    services: PurchasingUseCases = request.purchasing
+    data = json_object(request)
+    raw_reference = data.get("reference")
+    payment = services.payments.create_draft(
+        entity_id,
+        str(data["supplier_id"]),
+        str(data["number"]),
+        date.fromisoformat(str(data["payment_date"])),
+        Decimal(str(data["amount"])),
+        str(data["cash_account_id"]),
+        current_user_id(request),
+        raw_reference if isinstance(raw_reference, str) else None,
+    )
+    return {
+        "id": payment.id,
+        "status": payment.status.value,
+        "amount": str(payment.amount),
+    }
+
+
+@view_config(route_name="purchasing.payments", request_method="GET", renderer="json")
+def list_payments(request: Request) -> dict[str, Any]:
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.PURCHASING_MANAGE, entity_id)
+    services: PurchasingUseCases = request.purchasing
+    return {
+        "payments": [
+            {
+                "id": p.id,
+                "number": p.number,
+                "status": p.status.value,
+                "amount": str(p.amount),
+                "unallocated": str(p.unallocated_amount()),
+            }
+            for p in services.payments.list(entity_id)
+        ]
+    }
+
+
+@view_config(route_name="purchasing.payment.submit", request_method="POST", renderer="json")
+def submit_payment(request: Request) -> dict[str, Any]:
+    require_csrf(request)
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.PURCHASING_MANAGE, entity_id)
+    services: PurchasingUseCases = request.purchasing
+    payment = services.payments.submit(
+        entity_id, request.matchdict["payment_id"], current_user_id(request)
+    )
+    return {"status": payment.status.value}
+
+
+@view_config(route_name="purchasing.payment.approve", request_method="POST", renderer="json")
+def approve_payment(request: Request) -> dict[str, Any]:
+    require_csrf(request)
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.PURCHASING_APPROVE, entity_id)
+    services: PurchasingUseCases = request.purchasing
+    payment = services.payments.approve(
+        entity_id, request.matchdict["payment_id"], current_user_id(request)
+    )
+    return {"status": payment.status.value}
+
+
+@view_config(route_name="purchasing.payment.allocate", request_method="POST", renderer="json")
+def allocate_payment(request: Request) -> dict[str, Any]:
+    require_csrf(request)
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.PURCHASING_MANAGE, entity_id)
+    services: PurchasingUseCases = request.purchasing
+    data = json_object(request)
+    allocation = services.payments.allocate(
+        entity_id,
+        request.matchdict["payment_id"],
+        str(data["bill_id"]),
+        Decimal(str(data["amount"])),
+    )
+    return {"id": allocation.id, "amount": str(allocation.amount)}
+
+
+@view_config(route_name="purchasing.payment.post", request_method="POST", renderer="json")
+def post_payment(request: Request) -> dict[str, Any]:
+    require_csrf(request)
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.PURCHASING_POST, entity_id)
+    services: PurchasingUseCases = request.purchasing
+    session: Session = request.dbsession
+    payment_id = request.matchdict["payment_id"]
+    user_id = current_user_id(request)
+
+    def action() -> dict[str, Any]:
+        payment = services.payments.post(session, entity_id, payment_id, user_id)
+        return {
+            "status": payment.status.value,
+            "journal_id": payment.journal_id,
+            "engine_reference": payment.engine_reference,
+            "prepayments_account_id": payment.prepayments_account_id,
+        }
+
+    return _idempotent(request, entity_id, "purchasing.payment.post", action)

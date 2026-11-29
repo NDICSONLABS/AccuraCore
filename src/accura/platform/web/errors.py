@@ -29,6 +29,8 @@ from accura.modules.purchasing.public import (
     BillStateError,
     DebitLimitExceededError,
     DebitNoteStateError,
+    PaymentAllocationError,
+    PaymentStateError,
     PurchasingPostingConfigMissingError,
     PurchasingSeparationOfDutiesError,
 )
@@ -232,3 +234,15 @@ def purchasing_config_missing(
 def purchasing_sod(exc: PurchasingSeparationOfDutiesError, request: Request) -> dict[str, Any]:
     request.response.status_code = 403
     return _envelope(request, "SEPARATION_OF_DUTIES", str(exc))
+
+
+@exception_view_config(PaymentStateError, renderer="json")
+def payment_state(exc: PaymentStateError, request: Request) -> dict[str, Any]:
+    request.response.status_code = 409
+    return _envelope(request, "PAYMENT_STATE", str(exc))
+
+
+@exception_view_config(PaymentAllocationError, renderer="json")
+def payment_allocation_limit(exc: PaymentAllocationError, request: Request) -> dict[str, Any]:
+    request.response.status_code = 409
+    return _envelope(request, "PAYMENT_ALLOCATION_LIMIT", str(exc))

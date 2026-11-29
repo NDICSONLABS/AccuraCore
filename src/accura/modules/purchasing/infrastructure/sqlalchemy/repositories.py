@@ -18,15 +18,19 @@ from accura.modules.purchasing.domain.debit_notes import (
     DebitNoteLine,
     DebitNoteStatus,
 )
+from accura.modules.purchasing.domain.payments import Payment, PaymentAllocation, PaymentStatus
 from accura.modules.purchasing.domain.suppliers import Supplier
 from accura.modules.purchasing.infrastructure.sqlalchemy.models import (
     BillLineModel,
     BillModel,
     DebitNoteLineModel,
     DebitNoteModel,
+    PaymentAllocationModel,
+    PaymentModel,
     PurchasingPostingConfigModel,
     SupplierModel,
 )
+from accura.shared_kernel.clock import utc_now
 from accura.shared_kernel.errors import ValidationError
 from accura.shared_kernel.ids import generate_uuid
 
@@ -73,13 +77,22 @@ class SqlAlchemyPurchasingPostingConfigRepository:
             m = PurchasingPostingConfigModel(entity_id=config.entity_id)
             self._s.add(m)
         m.payable_account_id = config.payable_account_id
+        m.prepayments_account_id = config.prepayments_account_id
+        m.unallocated_to_prepayments = config.unallocated_to_prepayments
+        m.payment_approval_required = config.payment_approval_required
         self._s.flush()
 
     def get(self, entity_id: str) -> PurchasingPostingConfig | None:
         m = self._s.get(PurchasingPostingConfigModel, entity_id)
         if m is None:
             return None
-        return PurchasingPostingConfig(m.entity_id, m.payable_account_id)
+        return PurchasingPostingConfig(
+            m.entity_id,
+            m.payable_account_id,
+            m.prepayments_account_id,
+            m.unallocated_to_prepayments,
+            m.payment_approval_required,
+        )
 
 
 class SqlAlchemyBillRepository:
@@ -262,3 +275,108 @@ class SqlAlchemyDebitNoteRepository:
         )
         value = self._s.execute(stmt).scalar_one()
         return Decimal(str(value))
+
+
+class SqlAlchemyPaymentRepository:
+    def __init__(self, session: Session) -> None:
+        self._s = session
+
+    def _flush_guarded(self) -> None:
+        try:
+            self._s.flush()
+        except IntegrityError as exc:
+            raise ValidationError("A payment with that number already exists.") from exc
+
+    @staticmethod
+    def _to_domain(m: PaymentModel) -> Payment:
+        return Payment(
+            id=m.id,
+            entity_id=m.entity_id,
+            supplier_id=m.supplier_id,
+            number=m.number,
+            payment_date=m.payment_date,
+            currency_code=m.currency_code,
+            amount=m.amount,
+            creator_user_id=m.creator_user_id,
+            cash_account_id=m.cash_account_id,
+            status=PaymentStatus(m.status),
+            reference=m.reference,
+            approved_by_user_id=m.approved_by_user_id,
+            approved_at=m.approved_at,
+            prepayments_account_id=m.prepayments_account_id,
+            allocations=[
+                PaymentAllocation(a.id, a.payment_id, a.bill_id, a.amount) for a in m.allocations
+            ],
+            journal_id=m.journal_id,
+            engine_reference=m.engine_reference,
+        )
+
+    def save(self, payment: Payment) -> None:
+        m = self._s.get(PaymentModel, payment.id)
+        if m is None:
+            m = PaymentModel(id=payment.id)
+            self._s.add(m)
+        m.entity_id = payment.entity_id
+        m.supplier_id = payment.supplier_id
+        m.number = payment.number
+        m.payment_date = payment.payment_date
+        m.currency_code = payment.currency_code
+        m.amount = payment.amount
+        m.reference = payment.reference
+        m.status = payment.status.value
+        m.creator_user_id = payment.creator_user_id
+        m.approved_by_user_id = payment.approved_by_user_id
+        m.approved_at = payment.approved_at
+        m.cash_account_id = payment.cash_account_id
+        m.prepayments_account_id = payment.prepayments_account_id
+        m.journal_id = payment.journal_id
+        m.engine_reference = payment.engine_reference
+        self._flush_guarded()
+
+    def get(self, entity_id: str, payment_id: str) -> Payment | None:
+        m = self._s.get(PaymentModel, payment_id)
+        if m is None or m.entity_id != entity_id:
+            return None
+        return self._to_domain(m)
+
+    def get_for_update(self, entity_id: str, payment_id: str) -> Payment | None:
+        stmt = sa.select(PaymentModel).where(PaymentModel.id == payment_id).with_for_update()
+        m = self._s.execute(stmt).scalar_one_or_none()
+        if m is None or m.entity_id != entity_id:
+            return None
+        return self._to_domain(m)
+
+    def list_by_entity(self, entity_id: str) -> Sequence[Payment]:
+        stmt = sa.select(PaymentModel).where(PaymentModel.entity_id == entity_id)
+        return [self._to_domain(m) for m in self._s.execute(stmt).scalars()]
+
+
+class SqlAlchemyPaymentAllocationRepository:
+    def __init__(self, session: Session) -> None:
+        self._s = session
+
+    def save(self, allocation: PaymentAllocation) -> None:
+        m = self._s.get(PaymentAllocationModel, allocation.id)
+        if m is None:
+            m = PaymentAllocationModel(id=allocation.id, created_at=utc_now())
+            self._s.add(m)
+        m.payment_id = allocation.payment_id
+        m.bill_id = allocation.bill_id
+        m.amount = allocation.amount
+        self._s.flush()
+
+    def total_allocated(self, bill_id: str) -> Decimal:
+        stmt = sa.select(sa.func.coalesce(sa.func.sum(PaymentAllocationModel.amount), 0)).where(
+            PaymentAllocationModel.bill_id == bill_id
+        )
+        value = self._s.execute(stmt).scalar_one()
+        return Decimal(str(value))
+
+    def list_for_payment(self, payment_id: str) -> Sequence[PaymentAllocation]:
+        stmt = sa.select(PaymentAllocationModel).where(
+            PaymentAllocationModel.payment_id == payment_id
+        )
+        return [
+            PaymentAllocation(m.id, m.payment_id, m.bill_id, m.amount)
+            for m in self._s.execute(stmt).scalars()
+        ]

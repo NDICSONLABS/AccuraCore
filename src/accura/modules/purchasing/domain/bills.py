@@ -57,6 +57,9 @@ class Bill:
 class PurchasingPostingConfig:
     entity_id: str
     payable_account_id: str
+    prepayments_account_id: str | None = None
+    unallocated_to_prepayments: bool = False
+    payment_approval_required: bool = True
 
 
 def validate_dates(issue_date: date, due_date: date) -> None:

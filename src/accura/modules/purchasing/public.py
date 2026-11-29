@@ -15,9 +15,16 @@ from accura.modules.purchasing.domain.errors import (
     BillStateError,
     DebitLimitExceededError,
     DebitNoteStateError,
+    PaymentAllocationError,
+    PaymentStateError,
     PurchasingError,
     PurchasingPostingConfigMissingError,
     PurchasingSeparationOfDutiesError,
+)
+from accura.modules.purchasing.domain.payments import (
+    Payment,
+    PaymentAllocation,
+    PaymentStatus,
 )
 from accura.modules.purchasing.domain.suppliers import Supplier
 from accura.modules.purchasing.infrastructure.factory import (
@@ -50,4 +57,9 @@ __all__ = [
     "PurchasingUseCases",
     "Supplier",
     "build_purchasing_use_cases",
+    "Payment",
+    "PaymentAllocation",
+    "PaymentAllocationError",
+    "PaymentStateError",
+    "PaymentStatus",
 ]

@@ -9,6 +9,7 @@ from accura.modules.accounting.public import PostJournalOnBehalf
 from accura.modules.audit.public import AuditSink
 from accura.modules.purchasing.application.manage_bills import ManageBills
 from accura.modules.purchasing.application.manage_debit_notes import ManageDebitNotes
+from accura.modules.purchasing.application.manage_payments import ManagePayments
 from accura.modules.purchasing.application.manage_posting_config import (
     ManagePostingConfig,
 )
@@ -23,6 +24,8 @@ from accura.modules.purchasing.infrastructure.accounting_gateway import (
 from accura.modules.purchasing.infrastructure.sqlalchemy.repositories import (
     SqlAlchemyBillRepository,
     SqlAlchemyDebitNoteRepository,
+    SqlAlchemyPaymentAllocationRepository,
+    SqlAlchemyPaymentRepository,
     SqlAlchemyPurchasingPostingConfigRepository,
     SqlAlchemySupplierRepository,
 )
@@ -63,6 +66,7 @@ class PurchasingUseCases:
     bills: ManageBills
     debit_notes: ManageDebitNotes
     posting_config: ManagePostingConfig
+    payments: ManagePayments
 
 
 def build_purchasing_use_cases(
@@ -77,6 +81,8 @@ def build_purchasing_use_cases(
     bills = SqlAlchemyBillRepository(session)
     debit_notes = SqlAlchemyDebitNoteRepository(session)
     configs = SqlAlchemyPurchasingPostingConfigRepository(session)
+    payments = SqlAlchemyPaymentRepository(session)
+    allocations = SqlAlchemyPaymentAllocationRepository(session)
     ledger = AccountingLedgerGateway(posting)
     return PurchasingUseCases(
         suppliers=ManageSuppliers(suppliers),
@@ -86,6 +92,19 @@ def build_purchasing_use_cases(
             debit_notes,
             suppliers,
             bills,
+            configs,
+            accounts,
+            settings,
+            ledger,
+            audit,
+            outbox,
+        ),
+        payments=ManagePayments(
+            payments,
+            allocations,
+            suppliers,
+            bills,
+            debit_notes,
             configs,
             accounts,
             settings,

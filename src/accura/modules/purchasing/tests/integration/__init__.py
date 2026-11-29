@@ -1,1 +1,1 @@
-"""Purchasing capability."""
+"""Purchasing integration tests."""
