@@ -123,6 +123,47 @@ def wire_services(config: Configurator) -> None:
             bus,
         )
 
+    from accura.modules.purchasing.public import (
+        AccountingAccountDirectory as PurchasingAccountDirectory,
+    )
+    from accura.modules.purchasing.public import (
+        OrganizationEntitySettings as PurchasingEntitySettings,
+    )
+    from accura.modules.purchasing.public import (
+        PurchasingUseCases,
+        build_purchasing_use_cases,
+    )
+
+    class _PurchasingSettingsSource:
+        def __init__(self, org: OrganizationUseCases) -> None:
+            self._org = org
+
+        def currency_for(self, entity_id: str) -> str | None:
+            return self._org.manage_entities.currency_for(entity_id)
+
+    class _PurchasingAccountLookup:
+        def __init__(self, accounting: AccountingUseCases) -> None:
+            self._accounting = accounting
+
+        def account_exists(self, entity_id: str, account_id: str) -> bool:
+            return self._accounting.accounts.exists(entity_id, account_id)
+
+    def purchasing(request: Request) -> PurchasingUseCases:
+        session: Session = request.dbsession
+        org: OrganizationUseCases = request.organization
+        accounting: AccountingUseCases = request.accounting
+        sink: RecordingAuditSink = request.audit
+        bus: Outbox = request.outbox
+        return build_purchasing_use_cases(
+            session,
+            PurchasingEntitySettings(_PurchasingSettingsSource(org)),
+            PurchasingAccountDirectory(_PurchasingAccountLookup(accounting)),
+            PostJournalOnBehalf(accounting.journals),
+            sink,
+            bus,
+        )
+
+    config.add_request_method(purchasing, "purchasing", reify=True)
     config.add_request_method(sales, "sales", reify=True)
 
     config.add_request_method(identity, "identity", reify=True)

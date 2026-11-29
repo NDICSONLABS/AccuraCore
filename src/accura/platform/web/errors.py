@@ -25,6 +25,13 @@ from accura.modules.identity.public import (
     SoDViolation,
     ThrottledError,
 )
+from accura.modules.purchasing.public import (
+    BillStateError,
+    DebitLimitExceededError,
+    DebitNoteStateError,
+    PurchasingPostingConfigMissingError,
+    PurchasingSeparationOfDutiesError,
+)
 from accura.modules.sales.public import (
     AllocationError,
     CreditLimitExceededError,
@@ -193,3 +200,35 @@ def allocation_limit(exc: AllocationError, request: Request) -> dict[str, Any]:
 def credit_limit(exc: CreditLimitExceededError, request: Request) -> dict[str, Any]:
     request.response.status_code = 409
     return _envelope(request, "CREDIT_LIMIT", str(exc))
+
+
+@exception_view_config(BillStateError, renderer="json")
+def bill_state(exc: BillStateError, request: Request) -> dict[str, Any]:
+    request.response.status_code = 409
+    return _envelope(request, "BILL_STATE", str(exc))
+
+
+@exception_view_config(DebitNoteStateError, renderer="json")
+def debit_note_state(exc: DebitNoteStateError, request: Request) -> dict[str, Any]:
+    request.response.status_code = 409
+    return _envelope(request, "DEBIT_NOTE_STATE", str(exc))
+
+
+@exception_view_config(DebitLimitExceededError, renderer="json")
+def debit_limit(exc: DebitLimitExceededError, request: Request) -> dict[str, Any]:
+    request.response.status_code = 409
+    return _envelope(request, "DEBIT_LIMIT", str(exc))
+
+
+@exception_view_config(PurchasingPostingConfigMissingError, renderer="json")
+def purchasing_config_missing(
+    exc: PurchasingPostingConfigMissingError, request: Request
+) -> dict[str, Any]:
+    request.response.status_code = 409
+    return _envelope(request, "PURCHASING_CONFIG_MISSING", str(exc))
+
+
+@exception_view_config(PurchasingSeparationOfDutiesError, renderer="json")
+def purchasing_sod(exc: PurchasingSeparationOfDutiesError, request: Request) -> dict[str, Any]:
+    request.response.status_code = 403
+    return _envelope(request, "SEPARATION_OF_DUTIES", str(exc))

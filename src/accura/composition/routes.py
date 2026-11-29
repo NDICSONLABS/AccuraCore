@@ -12,3 +12,4 @@ def register_routes(config: Configurator) -> None:
     config.include("accura.modules.accounting.api.routes")
     config.include("accura.modules.audit.api.routes")
     config.include("accura.modules.sales.api.routes")
+    config.include("accura.modules.purchasing.api.routes")

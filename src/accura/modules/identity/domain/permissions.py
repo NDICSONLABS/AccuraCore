@@ -23,6 +23,8 @@ class Permission(StrEnum):
     AUDIT_VIEW = "audit.view"
     SALES_APPROVE = "sales.approve"
     SALES_POST = "sales.post"
+    PURCHASING_APPROVE = "purchasing.approve"
+    PURCHASING_POST = "purchasing.post"
 
 
 DEFAULT_ROLES: dict[str, frozenset[Permission]] = {
