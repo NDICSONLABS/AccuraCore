@@ -391,6 +391,7 @@ class SqlAlchemyReceiptRepository:
             ],
             journal_id=m.journal_id,
             engine_reference=m.engine_reference,
+            reversal_journal_id=m.reversal_journal_id,
         )
 
     def save(self, receipt: Receipt) -> None:
@@ -411,6 +412,7 @@ class SqlAlchemyReceiptRepository:
         m.advances_account_id = receipt.advances_account_id
         m.journal_id = receipt.journal_id
         m.engine_reference = receipt.engine_reference
+        m.reversal_journal_id = receipt.reversal_journal_id
         try:
             self._s.flush()
         except IntegrityError as exc:
@@ -449,12 +451,25 @@ class SqlAlchemyReceiptAllocationRepository:
         self._s.flush()
 
     def total_allocated(self, invoice_id: str) -> Decimal:
-        """All allocations, including draft receipts: they reserve the balance."""
-        stmt = sa.select(sa.func.coalesce(sa.func.sum(ReceiptAllocationModel.amount), 0)).where(
-            ReceiptAllocationModel.invoice_id == invoice_id
+        """Reservations from draft and posted receipts; reversed receipts release."""
+        stmt = (
+            sa.select(sa.func.coalesce(sa.func.sum(ReceiptAllocationModel.amount), 0))
+            .join(ReceiptModel, ReceiptAllocationModel.receipt_id == ReceiptModel.id)
+            .where(
+                ReceiptAllocationModel.invoice_id == invoice_id,
+                ReceiptModel.status != ReceiptStatus.REVERSED.value,
+            )
         )
         value = self._s.execute(stmt).scalar_one()
         return Decimal(str(value))
+
+    # def total_allocated(self, invoice_id: str) -> Decimal:
+    #     """All allocations, including draft receipts: they reserve the balance."""
+    #     stmt = sa.select(sa.func.coalesce(sa.func.sum(ReceiptAllocationModel.amount), 0)).where(
+    #         ReceiptAllocationModel.invoice_id == invoice_id
+    #     )
+    #     value = self._s.execute(stmt).scalar_one()
+    #     return Decimal(str(value))
 
     def list_for_receipt(self, receipt_id: str) -> Sequence[ReceiptAllocation]:
         stmt = sa.select(ReceiptAllocationModel).where(

@@ -13,6 +13,7 @@ MAX_RECEIPT_AMOUNT = Decimal("999999999.9999")
 class ReceiptStatus(StrEnum):
     DRAFT = "DRAFT"
     POSTED = "POSTED"
+    REVERSED = "REVERSED"
 
 
 @dataclass(frozen=True)
@@ -44,6 +45,7 @@ class Receipt:
     allocations: list[ReceiptAllocation] = field(default_factory=list)
     journal_id: str | None = None
     engine_reference: str | None = None
+    reversal_journal_id: str | None = None
 
     def __post_init__(self) -> None:
         if not self.amount.is_finite() or self.amount <= 0:

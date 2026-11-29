@@ -309,6 +309,7 @@ class SqlAlchemyPaymentRepository:
             ],
             journal_id=m.journal_id,
             engine_reference=m.engine_reference,
+            reversal_journal_id=m.reversal_journal_id,
         )
 
     def save(self, payment: Payment) -> None:
@@ -331,6 +332,7 @@ class SqlAlchemyPaymentRepository:
         m.prepayments_account_id = payment.prepayments_account_id
         m.journal_id = payment.journal_id
         m.engine_reference = payment.engine_reference
+        m.reversal_journal_id = payment.reversal_journal_id
         self._flush_guarded()
 
     def get(self, entity_id: str, payment_id: str) -> Payment | None:
@@ -366,11 +368,24 @@ class SqlAlchemyPaymentAllocationRepository:
         self._s.flush()
 
     def total_allocated(self, bill_id: str) -> Decimal:
-        stmt = sa.select(sa.func.coalesce(sa.func.sum(PaymentAllocationModel.amount), 0)).where(
-            PaymentAllocationModel.bill_id == bill_id
+        """Reservations from draft and posted payments; reversed payments release."""
+        stmt = (
+            sa.select(sa.func.coalesce(sa.func.sum(PaymentAllocationModel.amount), 0))
+            .join(PaymentModel, PaymentAllocationModel.payment_id == PaymentModel.id)
+            .where(
+                PaymentAllocationModel.bill_id == bill_id,
+                PaymentModel.status != PaymentStatus.REVERSED.value,
+            )
         )
         value = self._s.execute(stmt).scalar_one()
         return Decimal(str(value))
+
+    # def total_allocated(self, bill_id: str) -> Decimal:
+    #     stmt = sa.select(sa.func.coalesce(sa.func.sum(PaymentAllocationModel.amount), 0)).where(
+    #         PaymentAllocationModel.bill_id == bill_id
+    #     )
+    #     value = self._s.execute(stmt).scalar_one()
+    #     return Decimal(str(value))
 
     def list_for_payment(self, payment_id: str) -> Sequence[PaymentAllocation]:
         stmt = sa.select(PaymentAllocationModel).where(

@@ -34,3 +34,9 @@ class AccountingLedgerGateway:
             actor_user_id,
         )
         return result.journal_id, result.engine_reference
+
+    def reverse(
+        self, session: Session, journal_id: str, reason: str, actor_user_id: str
+    ) -> tuple[str, str]:
+        result = self._posting.reverse(session, journal_id, reason, actor_user_id)
+        return result.journal_id, result.engine_reference

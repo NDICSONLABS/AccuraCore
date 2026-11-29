@@ -31,3 +31,4 @@ def includeme(config: Configurator) -> None:
     config.add_route("purchasing.payment.approve", f"{base}/payments/{{payment_id}}/approve")
     config.add_route("purchasing.payment.post", f"{base}/payments/{{payment_id}}/post")
     config.add_route("purchasing.payment.allocate", f"{base}/payments/{{payment_id}}/allocate")
+    config.add_route("purchasing.payment.reverse", f"{base}/payments/{{payment_id}}/reverse")

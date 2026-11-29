@@ -115,6 +115,7 @@ class ReceiptModel(TimestampMixin, Base):
     allocations: Mapped[list[ReceiptAllocationModel]] = relationship(
         back_populates="receipt", cascade="all, delete-orphan"
     )
+    reversal_journal_id: Mapped[str | None] = mapped_column(String(36))
 
 
 class ReceiptAllocationModel(Base):

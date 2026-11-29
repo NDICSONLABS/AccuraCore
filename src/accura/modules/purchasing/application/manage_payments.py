@@ -257,3 +257,39 @@ class ManagePayments:
 
     def list(self, entity_id: str) -> Sequence[Payment]:
         return self._payments.list_by_entity(entity_id)
+
+    def reverse(
+        self,
+        session: Session,
+        entity_id: str,
+        payment_id: str,
+        reason: str,
+        actor_user_id: str,
+    ) -> Payment:
+        """Reverse a posted payment: mirror its journal and release allocations."""
+        payment = self._payments.get_for_update(entity_id, payment_id)
+        if payment is None:
+            raise ValidationError("Payment not found in this entity.")
+        if payment.status is not PaymentStatus.POSTED:
+            raise PaymentStateError("Only posted payments can be reversed.")
+        if payment.journal_id is None:
+            raise PaymentStateError("Payment has no linked journal to reverse.")
+        if not reason.strip():
+            raise ValidationError("A reversal reason is required.")
+        reversal_id, _ = self._ledger.reverse(session, payment.journal_id, reason, actor_user_id)
+        payment.status = PaymentStatus.REVERSED
+        payment.reversal_journal_id = reversal_id
+        self._payments.save(payment)
+        self._audit.record(
+            entity_id,
+            actor_user_id,
+            "payment.reversed",
+            "payment",
+            payment.id,
+            {"number": payment.number, "reason": reason, "reversal_journal_id": reversal_id},
+        )
+        self._outbox.emit(
+            "payment.reversed",
+            {"payment_id": payment.id, "entity_id": entity_id, "reversal_journal_id": reversal_id},
+        )
+        return payment

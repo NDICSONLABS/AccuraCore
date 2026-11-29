@@ -208,3 +208,39 @@ class ManageReceipts:
 
     def list(self, entity_id: str) -> Sequence[Receipt]:
         return self._receipts.list_by_entity(entity_id)
+
+    def reverse(
+        self,
+        session: Session,
+        entity_id: str,
+        receipt_id: str,
+        reason: str,
+        actor_user_id: str,
+    ) -> Receipt:
+        """Reverse a posted receipt: mirror its journal and release allocations."""
+        receipt = self._receipts.get_for_update(entity_id, receipt_id)
+        if receipt is None:
+            raise ValidationError("Receipt not found in this entity.")
+        if receipt.status is not ReceiptStatus.POSTED:
+            raise ReceiptStateError("Only posted receipts can be reversed.")
+        if receipt.journal_id is None:
+            raise ReceiptStateError("Receipt has no linked journal to reverse.")
+        if not reason.strip():
+            raise ValidationError("A reversal reason is required.")
+        reversal_id, _ = self._ledger.reverse(session, receipt.journal_id, reason, actor_user_id)
+        receipt.status = ReceiptStatus.REVERSED
+        receipt.reversal_journal_id = reversal_id
+        self._receipts.save(receipt)
+        self._audit.record(
+            entity_id,
+            actor_user_id,
+            "receipt.reversed",
+            "receipt",
+            receipt.id,
+            {"number": receipt.number, "reason": reason, "reversal_journal_id": reversal_id},
+        )
+        self._outbox.emit(
+            "receipt.reversed",
+            {"receipt_id": receipt.id, "entity_id": entity_id, "reversal_journal_id": reversal_id},
+        )
+        return receipt

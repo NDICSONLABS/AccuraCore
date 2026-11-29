@@ -353,3 +353,63 @@ def test_cross_entity_payment_denied(purchasing_engine: Engine, api: TestApp) ->
     )
     assert denied.status_code == 403
     assert denied.json["error"]["code"] == "FORBIDDEN"
+
+
+def test_payment_reversal_restores_outstanding(purchasing_engine: Engine, api: TestApp) -> None:
+    ids = _seed(purchasing_engine)
+    approver_api = TestApp(api.app)
+    creator = _login(api, ids["creator"])
+    approver = _login(approver_api, ids["approver"])
+    payment_id = _payment(api, ids, creator, "1000.00")
+    _allocate(api, ids, creator, payment_id, "1000.00")
+    api.post_json(f"{_base(ids)}/payments/{payment_id}/submit", {}, headers=creator)
+    _approve_and_post(approver_api, ids, approver, payment_id)
+    assert _outstanding(api, ids, creator) == Decimal("0")
+
+    reversed_resp = approver_api.post_json(
+        f"{_base(ids)}/payments/{payment_id}/reverse",
+        {"reason": "stopped payment"},
+        headers=approver,
+    )
+    assert reversed_resp.status_code == 200
+    assert reversed_resp.json["status"] == "REVERSED"
+    assert reversed_resp.json["reversal_journal_id"]
+    assert _outstanding(api, ids, creator) == Decimal("1000.0000")
+
+    again = approver_api.post_json(
+        f"{_base(ids)}/payments/{payment_id}/reverse",
+        {"reason": "again"},
+        headers=approver,
+        expect_errors=True,
+    )
+    assert again.status_code == 409
+
+
+def test_draft_payment_cannot_be_reversed(purchasing_engine: Engine, api: TestApp) -> None:
+    ids = _seed(purchasing_engine)
+    creator = _login(api, ids["creator"])
+    payment_id = _payment(api, ids, creator, "100.00")
+    denied = api.post_json(
+        f"{_base(ids)}/payments/{payment_id}/reverse",
+        {"reason": "mistake"},
+        headers=creator,
+        expect_errors=True,
+    )
+    assert denied.status_code == 409
+
+
+def test_payment_reversal_requires_reason(purchasing_engine: Engine, api: TestApp) -> None:
+    ids = _seed(purchasing_engine)
+    approver_api = TestApp(api.app)
+    creator = _login(api, ids["creator"])
+    approver = _login(approver_api, ids["approver"])
+    payment_id = _payment(api, ids, creator, "100.00")
+    api.post_json(f"{_base(ids)}/payments/{payment_id}/submit", {}, headers=creator)
+    _approve_and_post(approver_api, ids, approver, payment_id)
+    denied = approver_api.post_json(
+        f"{_base(ids)}/payments/{payment_id}/reverse",
+        {},
+        headers=approver,
+        expect_errors=True,
+    )
+    assert denied.status_code == 422

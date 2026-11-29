@@ -369,3 +369,24 @@ def post_receipt(request: Request) -> dict[str, Any]:
         }
 
     return _idempotent(request, entity_id, "sales.receipt.post", action)
+
+
+@view_config(route_name="sales.receipt.reverse", request_method="POST", renderer="json")
+def reverse_receipt(request: Request) -> dict[str, Any]:
+    require_csrf(request)
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.SALES_REVERSE, entity_id)
+    services: SalesUseCases = request.sales
+    session: Session = request.dbsession
+    receipt_id = request.matchdict["receipt_id"]
+    user_id = current_user_id(request)
+    reason = str(json_object(request).get("reason", ""))
+
+    def action() -> dict[str, Any]:
+        receipt = services.receipts.reverse(session, entity_id, receipt_id, reason, user_id)
+        return {
+            "status": receipt.status.value,
+            "reversal_journal_id": receipt.reversal_journal_id,
+        }
+
+    return _idempotent(request, entity_id, "sales.receipt.reverse", action)

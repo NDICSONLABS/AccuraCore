@@ -58,6 +58,9 @@ class LedgerPosting(Protocol):
         lines: list[tuple[str, Decimal, Decimal]],
         actor_user_id: str,
     ) -> tuple[str, str]: ...
+    def reverse(
+        self, session: Session, journal_id: str, reason: str, actor_user_id: str
+    ) -> tuple[str, str]: ...
 
 
 class PaymentRepository(Protocol):

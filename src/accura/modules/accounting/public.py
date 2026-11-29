@@ -4,6 +4,7 @@ from accura.modules.accounting.application.post_on_behalf import (
     PostingLine,
     PostingResult,
     PostJournalOnBehalf,
+    ReversalResult,
 )
 from accura.modules.accounting.application.use_cases import AccountingUseCases
 from accura.modules.accounting.domain.accounts import Account, AccountType
@@ -62,4 +63,5 @@ __all__ = [
     "UnbalancedJournalError",
     "build_accounting_use_cases",
     "ensure_engine_schema",
+    "ReversalResult",
 ]

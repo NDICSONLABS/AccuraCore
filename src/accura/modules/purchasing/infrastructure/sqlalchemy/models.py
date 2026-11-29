@@ -118,6 +118,7 @@ class PaymentModel(TimestampMixin, Base):
     allocations: Mapped[list[PaymentAllocationModel]] = relationship(
         back_populates="payment", cascade="all, delete-orphan"
     )
+    reversal_journal_id: Mapped[str | None] = mapped_column(String(36))
 
 
 class PaymentAllocationModel(Base):

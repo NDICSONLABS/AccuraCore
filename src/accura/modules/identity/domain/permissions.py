@@ -25,6 +25,8 @@ class Permission(StrEnum):
     SALES_POST = "sales.post"
     PURCHASING_APPROVE = "purchasing.approve"
     PURCHASING_POST = "purchasing.post"
+    SALES_REVERSE = "sales.reverse"
+    PURCHASING_REVERSE = "purchasing.reverse"
 
 
 DEFAULT_ROLES: dict[str, frozenset[Permission]] = {
