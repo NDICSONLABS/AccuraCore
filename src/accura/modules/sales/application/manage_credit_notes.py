@@ -215,3 +215,39 @@ class ManageCreditNotes:
 
     def list(self, entity_id: str) -> Sequence[CreditNote]:
         return self._credit_notes.list_by_entity(entity_id)
+
+    def reverse(
+        self,
+        session: Session,
+        entity_id: str,
+        credit_note_id: str,
+        reason: str,
+        actor_user_id: str,
+    ) -> CreditNote:
+        """Reverse a posted credit note; the original and its journal are preserved."""
+        note = self._credit_notes.get_for_update(entity_id, credit_note_id)
+        if note is None:
+            raise ValidationError("Credit note not found in this entity.")
+        if note.status is not CreditNoteStatus.POSTED:
+            raise CreditNoteStateError("Only posted credit notes can be reversed.")
+        if note.journal_id is None:
+            raise CreditNoteStateError("Credit note has no linked journal to reverse.")
+        if not reason.strip():
+            raise ValidationError("A reversal reason is required.")
+        reversal_id, _ = self._ledger.reverse(session, note.journal_id, reason, actor_user_id)
+        note.status = CreditNoteStatus.REVERSED
+        note.reversal_journal_id = reversal_id
+        self._credit_notes.save(note)
+        self._audit.record(
+            entity_id,
+            actor_user_id,
+            "credit_note.reversed",
+            "credit_note",
+            note.id,
+            {"number": note.number, "reason": reason, "reversal_journal_id": reversal_id},
+        )
+        self._outbox.emit(
+            "credit_note.reversed",
+            {"credit_note_id": note.id, "entity_id": entity_id, "reversal_journal_id": reversal_id},
+        )
+        return note

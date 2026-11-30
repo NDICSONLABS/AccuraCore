@@ -386,3 +386,50 @@ def test_receipt_reversal_requires_reason(sales_engine: Engine, api: TestApp) ->
         expect_errors=True,
     )
     assert denied.status_code == 422
+
+
+def test_credit_note_reversal_restores_outstanding(sales_engine: Engine, api: TestApp) -> None:
+    ids = _seed(sales_engine)
+    approver_api = TestApp(api.app)
+    creator = _login(api, ids["creator"])
+    approver = _login(approver_api, ids["approver"])
+
+    note_id = _credit_note(api, ids, creator, "200.00")
+    api.post_json(f"{_base(ids)}/credit-notes/{note_id}/submit", {}, headers=creator)
+    approver_api.post_json(f"{_base(ids)}/credit-notes/{note_id}/approve", {}, headers=approver)
+    posted = approver_api.post_json(
+        f"{_base(ids)}/credit-notes/{note_id}/post", {}, headers=approver
+    )
+    assert posted.json["status"] == "POSTED"
+    assert _outstanding(api, ids, creator) == Decimal("800.0000")
+
+    reversed_resp = approver_api.post_json(
+        f"{_base(ids)}/credit-notes/{note_id}/reverse",
+        {"reason": "issued in error"},
+        headers=approver,
+    )
+    assert reversed_resp.status_code == 200
+    assert reversed_resp.json["status"] == "REVERSED"
+    assert reversed_resp.json["reversal_journal_id"]
+    assert _outstanding(api, ids, creator) == Decimal("1000.0000")
+
+    again = approver_api.post_json(
+        f"{_base(ids)}/credit-notes/{note_id}/reverse",
+        {"reason": "again"},
+        headers=approver,
+        expect_errors=True,
+    )
+    assert again.status_code == 409
+
+
+def test_draft_credit_note_cannot_be_reversed(sales_engine: Engine, api: TestApp) -> None:
+    ids = _seed(sales_engine)
+    creator = _login(api, ids["creator"])
+    note_id = _credit_note(api, ids, creator, "100.00")
+    denied = api.post_json(
+        f"{_base(ids)}/credit-notes/{note_id}/reverse",
+        {"reason": "mistake"},
+        headers=creator,
+        expect_errors=True,
+    )
+    assert denied.status_code == 409

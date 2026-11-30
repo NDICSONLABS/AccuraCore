@@ -204,3 +204,39 @@ class ManageDebitNotes:
 
     def list(self, entity_id: str) -> Sequence[DebitNote]:
         return self._debit_notes.list_by_entity(entity_id)
+
+    def reverse(
+        self,
+        session: Session,
+        entity_id: str,
+        debit_note_id: str,
+        reason: str,
+        actor_user_id: str,
+    ) -> DebitNote:
+        """Reverse a posted debit note; the original and its journal are preserved."""
+        note = self._debit_notes.get_for_update(entity_id, debit_note_id)
+        if note is None:
+            raise ValidationError("Debit note not found in this entity.")
+        if note.status is not DebitNoteStatus.POSTED:
+            raise DebitNoteStateError("Only posted debit notes can be reversed.")
+        if note.journal_id is None:
+            raise DebitNoteStateError("Debit note has no linked journal to reverse.")
+        if not reason.strip():
+            raise ValidationError("A reversal reason is required.")
+        reversal_id, _ = self._ledger.reverse(session, note.journal_id, reason, actor_user_id)
+        note.status = DebitNoteStatus.REVERSED
+        note.reversal_journal_id = reversal_id
+        self._debit_notes.save(note)
+        self._audit.record(
+            entity_id,
+            actor_user_id,
+            "debit_note.reversed",
+            "debit_note",
+            note.id,
+            {"number": note.number, "reason": reason, "reversal_journal_id": reversal_id},
+        )
+        self._outbox.emit(
+            "debit_note.reversed",
+            {"debit_note_id": note.id, "entity_id": entity_id, "reversal_journal_id": reversal_id},
+        )
+        return note

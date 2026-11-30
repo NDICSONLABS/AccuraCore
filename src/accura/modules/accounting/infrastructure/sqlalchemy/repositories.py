@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from datetime import date
+from decimal import Decimal
 
 import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
@@ -10,6 +11,12 @@ from sqlalchemy.orm import Session
 from accura.modules.accounting.domain.accounts import Account, AccountType
 from accura.modules.accounting.domain.errors import JournalAlreadyReversedError
 from accura.modules.accounting.domain.journals import Journal, JournalLine, JournalStatus
+from accura.modules.accounting.domain.ledger_query import (
+    ZERO,
+    AccountActivity,
+    AccountIdentity,
+    LedgerMovement,
+)
 from accura.modules.accounting.domain.periods import Period, PeriodStatus
 from accura.modules.accounting.infrastructure.sqlalchemy.models import (
     AccountModel,
@@ -159,3 +166,122 @@ class SqlAlchemyJournalRepository:
     def list_by_entity(self, entity_id: str) -> Sequence[Journal]:
         stmt = sa.select(JournalModel).where(JournalModel.entity_id == entity_id)
         return [self._to_domain(m) for m in self._s.execute(stmt).scalars()]
+
+
+class SqlAlchemyLedgerQueryRepository:
+    """Read-only aggregation over posted journals and their lines."""
+
+    def __init__(self, session: Session) -> None:
+        self._s = session
+
+    def _sums(
+        self, entity_id: str, predicate: sa.ColumnElement[bool]
+    ) -> dict[str, tuple[Decimal, Decimal]]:
+        stmt = (
+            sa.select(
+                JournalLineModel.account_id,
+                sa.func.coalesce(sa.func.sum(JournalLineModel.debit), 0),
+                sa.func.coalesce(sa.func.sum(JournalLineModel.credit), 0),
+            )
+            .join(JournalModel, JournalLineModel.journal_id == JournalModel.id)
+            .where(
+                JournalModel.entity_id == entity_id,
+                JournalModel.status == JournalStatus.POSTED.value,
+                predicate,
+            )
+            .group_by(JournalLineModel.account_id)
+        )
+        out: dict[str, tuple[Decimal, Decimal]] = {}
+        for account_id, debit, credit in self._s.execute(stmt).all():
+            out[str(account_id)] = (Decimal(str(debit)), Decimal(str(credit)))
+        return out
+
+    def account_activity(
+        self, entity_id: str, start_date: date, end_date: date
+    ) -> Sequence[AccountActivity]:
+        opening = self._sums(entity_id, JournalModel.date < start_date)
+        movement = self._sums(
+            entity_id,
+            sa.and_(JournalModel.date >= start_date, JournalModel.date <= end_date),
+        )
+        stmt = (
+            sa.select(AccountModel)
+            .where(AccountModel.entity_id == entity_id)
+            .order_by(AccountModel.code)
+        )
+        rows: list[AccountActivity] = []
+        for m in self._s.execute(stmt).scalars():
+            od, oc = opening.get(m.id, (ZERO, ZERO))
+            md, mc = movement.get(m.id, (ZERO, ZERO))
+            rows.append(
+                AccountActivity(
+                    account=AccountIdentity(m.id, m.code, m.name, AccountType(m.type)),
+                    opening_debit=od,
+                    opening_credit=oc,
+                    movement_debit=md,
+                    movement_credit=mc,
+                )
+            )
+        return rows
+
+    def account_identity(self, entity_id: str, account_id: str) -> AccountIdentity | None:
+        m = self._s.get(AccountModel, account_id)
+        if m is None or m.entity_id != entity_id:
+            return None
+        return AccountIdentity(m.id, m.code, m.name, AccountType(m.type))
+
+    def opening_net(self, entity_id: str, account_id: str, before: date) -> Decimal:
+        stmt = (
+            sa.select(
+                sa.func.coalesce(sa.func.sum(JournalLineModel.debit - JournalLineModel.credit), 0)
+            )
+            .join(JournalModel, JournalLineModel.journal_id == JournalModel.id)
+            .where(
+                JournalModel.entity_id == entity_id,
+                JournalModel.status == JournalStatus.POSTED.value,
+                JournalLineModel.account_id == account_id,
+                JournalModel.date < before,
+            )
+        )
+        return Decimal(str(self._s.execute(stmt).scalar_one()))
+
+    def movements(
+        self, entity_id: str, account_id: str, start_date: date, end_date: date
+    ) -> Sequence[LedgerMovement]:
+        stmt = (
+            sa.select(
+                JournalModel.id,
+                JournalModel.reference,
+                JournalModel.date,
+                JournalModel.narration,
+                JournalLineModel.debit,
+                JournalLineModel.credit,
+            )
+            .join(JournalModel, JournalLineModel.journal_id == JournalModel.id)
+            .where(
+                JournalModel.entity_id == entity_id,
+                JournalModel.status == JournalStatus.POSTED.value,
+                JournalLineModel.account_id == account_id,
+                JournalModel.date >= start_date,
+                JournalModel.date <= end_date,
+            )
+            .order_by(
+                JournalModel.date,
+                JournalModel.reference,
+                JournalModel.id,
+                JournalLineModel.id,
+            )
+        )
+        return [
+            LedgerMovement(
+                journal_id=str(journal_id),
+                journal_reference=str(reference),
+                entry_date=entry_date,
+                narration=str(narration),
+                debit=Decimal(str(debit)),
+                credit=Decimal(str(credit)),
+            )
+            for journal_id, reference, entry_date, narration, debit, credit in (
+                self._s.execute(stmt).all()
+            )
+        ]

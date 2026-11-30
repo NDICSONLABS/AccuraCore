@@ -21,3 +21,4 @@ def includeme(config: Configurator) -> None:
     config.add_route("sales.receipt.allocate", f"{base}/receipts/{{receipt_id}}/allocate")
     config.add_route("sales.receipt.post", f"{base}/receipts/{{receipt_id}}/post")
     config.add_route("sales.receipt.reverse", f"{base}/receipts/{{receipt_id}}/reverse")
+    config.add_route("sales.credit_note.reverse", f"{base}/credit-notes/{{credit_note_id}}/reverse")

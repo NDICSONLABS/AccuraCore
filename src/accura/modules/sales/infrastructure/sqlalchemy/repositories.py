@@ -253,42 +253,8 @@ class SqlAlchemyCreditNoteRepository:
             approved_at=m.approved_at,
             journal_id=m.journal_id,
             engine_reference=m.engine_reference,
+            reversal_journal_id=m.reversal_journal_id,
         )
-
-    # def save(self, credit_note: CreditNote) -> None:
-    #     m = self._s.get(CreditNoteModel, credit_note.id)
-    #     if m is None:
-    #         m = CreditNoteModel(id=credit_note.id)
-    #         self._s.add(m)
-    #     m.entity_id = credit_note.entity_id
-    #     m.customer_id = credit_note.customer_id
-    #     m.invoice_id = credit_note.invoice_id
-    #     m.number = credit_note.number
-    #     m.issue_date = credit_note.issue_date
-    #     m.currency_code = credit_note.currency_code
-    #     m.status = credit_note.status.value
-    #     m.creator_user_id = credit_note.creator_user_id
-    #     m.approved_by_user_id = credit_note.approved_by_user_id
-    #     m.approved_at = credit_note.approved_at
-    #     m.returns_account_id = credit_note.returns_account_id
-    #     m.journal_id = credit_note.journal_id
-    #     m.engine_reference = credit_note.engine_reference
-    #     for existing in list(m.lines):
-    #         self._s.delete(existing)
-    #     try:
-    #         self._s.flush()
-    #     except IntegrityError as exc:
-    #         raise ValidationError("A credit note with that number already exists.") from exc
-    #     for line in credit_note.lines:
-    #         self._s.add(
-    #             CreditNoteLineModel(
-    #                 id=generate_uuid(),
-    #                 credit_note_id=m.id,
-    #                 description=line.description,
-    #                 amount=line.amount,
-    #             )
-    #         )
-    #     self._s.flush()
 
     def save(self, credit_note: CreditNote) -> None:
         m = self._s.get(CreditNoteModel, credit_note.id)
@@ -308,6 +274,7 @@ class SqlAlchemyCreditNoteRepository:
         m.returns_account_id = credit_note.returns_account_id
         m.journal_id = credit_note.journal_id
         m.engine_reference = credit_note.engine_reference
+        m.reversal_journal_id = credit_note.reversal_journal_id
         current = sorted((line.description, line.amount) for line in m.lines)
         incoming = sorted((line.description, line.amount) for line in credit_note.lines)
         if current != incoming:

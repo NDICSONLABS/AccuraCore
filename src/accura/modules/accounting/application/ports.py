@@ -2,12 +2,18 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from datetime import date
+from decimal import Decimal
 from typing import Protocol
 
 from sqlalchemy.orm import Session
 
 from accura.modules.accounting.domain.accounts import Account
 from accura.modules.accounting.domain.journals import Journal
+from accura.modules.accounting.domain.ledger_query import (
+    AccountActivity,
+    AccountIdentity,
+    LedgerMovement,
+)
 from accura.modules.accounting.domain.periods import Period
 
 
@@ -50,3 +56,14 @@ class AccountingGateway(Protocol):
 
 class EntityDirectory(Protocol):
     def get_currency_code(self, entity_id: str) -> str: ...
+
+
+class LedgerQueryRepository(Protocol):
+    def account_activity(
+        self, entity_id: str, start_date: date, end_date: date
+    ) -> Sequence[AccountActivity]: ...
+    def account_identity(self, entity_id: str, account_id: str) -> AccountIdentity | None: ...
+    def opening_net(self, entity_id: str, account_id: str, before: date) -> Decimal: ...
+    def movements(
+        self, entity_id: str, account_id: str, start_date: date, end_date: date
+    ) -> Sequence[LedgerMovement]: ...

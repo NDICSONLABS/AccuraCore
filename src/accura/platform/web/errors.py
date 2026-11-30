@@ -34,6 +34,10 @@ from accura.modules.purchasing.public import (
     PurchasingPostingConfigMissingError,
     PurchasingSeparationOfDutiesError,
 )
+from accura.modules.reporting.public import (
+    AccountNotInEntityError,
+    InvalidDateRangeError,
+)
 from accura.modules.sales.public import (
     AllocationError,
     CreditLimitExceededError,
@@ -246,3 +250,15 @@ def payment_state(exc: PaymentStateError, request: Request) -> dict[str, Any]:
 def payment_allocation_limit(exc: PaymentAllocationError, request: Request) -> dict[str, Any]:
     request.response.status_code = 409
     return _envelope(request, "PAYMENT_ALLOCATION_LIMIT", str(exc))
+
+
+@exception_view_config(InvalidDateRangeError, renderer="json")
+def invalid_date_range(exc: InvalidDateRangeError, request: Request) -> dict[str, Any]:
+    request.response.status_code = 422
+    return _envelope(request, "INVALID_DATE_RANGE", str(exc))
+
+
+@exception_view_config(AccountNotInEntityError, renderer="json")
+def account_not_in_entity(exc: AccountNotInEntityError, request: Request) -> dict[str, Any]:
+    request.response.status_code = 404
+    return _envelope(request, "ACCOUNT_NOT_FOUND", str(exc))

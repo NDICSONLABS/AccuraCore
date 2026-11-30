@@ -4,6 +4,7 @@ from typing import Protocol
 
 from sqlalchemy.orm import Session
 
+from accura.modules.accounting.application.ledger_query import LedgerQueryService
 from accura.modules.accounting.application.manage_accounts import ManageAccounts
 from accura.modules.accounting.application.manage_journals import ManageJournals
 from accura.modules.accounting.application.manage_periods import ManagePeriods
@@ -16,6 +17,7 @@ from accura.modules.accounting.infrastructure.python_accounting.gateway import (
 from accura.modules.accounting.infrastructure.sqlalchemy.repositories import (
     SqlAlchemyAccountRepository,
     SqlAlchemyJournalRepository,
+    SqlAlchemyLedgerQueryRepository,
     SqlAlchemyPeriodRepository,
 )
 from accura.modules.audit.public import AuditSink
@@ -55,3 +57,8 @@ def build_accounting_use_cases(
             journals, accounts, periods, PythonAccountingGateway(), entities, audit, outbox
         ),
     )
+
+
+def build_ledger_query_service(session: Session) -> LedgerQueryService:
+    """Read-only ledger queries for other modules. No write dependencies."""
+    return LedgerQueryService(SqlAlchemyLedgerQueryRepository(session))

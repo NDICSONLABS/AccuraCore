@@ -206,6 +206,7 @@ class SqlAlchemyDebitNoteRepository:
             approved_at=m.approved_at,
             journal_id=m.journal_id,
             engine_reference=m.engine_reference,
+            reversal_journal_id=m.reversal_journal_id,
         )
 
     def save(self, debit_note: DebitNote) -> None:
@@ -226,6 +227,7 @@ class SqlAlchemyDebitNoteRepository:
         m.returns_account_id = debit_note.returns_account_id
         m.journal_id = debit_note.journal_id
         m.engine_reference = debit_note.engine_reference
+        m.reversal_journal_id = debit_note.reversal_journal_id
         current = sorted((line.description, line.amount) for line in m.lines)
         incoming = sorted((line.description, line.amount) for line in debit_note.lines)
         if current != incoming:

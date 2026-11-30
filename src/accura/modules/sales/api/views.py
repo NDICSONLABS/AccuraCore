@@ -390,3 +390,24 @@ def reverse_receipt(request: Request) -> dict[str, Any]:
         }
 
     return _idempotent(request, entity_id, "sales.receipt.reverse", action)
+
+
+@view_config(route_name="sales.credit_note.reverse", request_method="POST", renderer="json")
+def reverse_credit_note(request: Request) -> dict[str, Any]:
+    require_csrf(request)
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.SALES_REVERSE, entity_id)
+    services: SalesUseCases = request.sales
+    session: Session = request.dbsession
+    note_id = request.matchdict["credit_note_id"]
+    user_id = current_user_id(request)
+    reason = str(json_object(request).get("reason", ""))
+
+    def action() -> dict[str, Any]:
+        note = services.credit_notes.reverse(session, entity_id, note_id, reason, user_id)
+        return {
+            "status": note.status.value,
+            "reversal_journal_id": note.reversal_journal_id,
+        }
+
+    return _idempotent(request, entity_id, "sales.credit_note.reverse", action)

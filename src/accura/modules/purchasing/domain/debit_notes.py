@@ -15,6 +15,7 @@ class DebitNoteStatus(StrEnum):
     AWAITING_APPROVAL = "AWAITING_APPROVAL"
     APPROVED = "APPROVED"
     POSTED = "POSTED"
+    REVERSED = "REVERSED"
 
 
 @dataclass(frozen=True)
@@ -48,6 +49,7 @@ class DebitNote:
     approved_at: datetime | None = None
     journal_id: str | None = None
     engine_reference: str | None = None
+    reversal_journal_id: str | None = None
 
     def total(self) -> Decimal:
         return sum((line.amount for line in self.lines), Decimal("0"))

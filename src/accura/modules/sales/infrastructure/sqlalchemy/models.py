@@ -79,6 +79,7 @@ class CreditNoteModel(TimestampMixin, Base):
     returns_account_id: Mapped[str] = mapped_column(String(36), nullable=False)
     journal_id: Mapped[str | None] = mapped_column(String(36))
     engine_reference: Mapped[str | None] = mapped_column(String(64))
+    reversal_journal_id: Mapped[str | None] = mapped_column(String(36))
     lines: Mapped[list[CreditNoteLineModel]] = relationship(
         back_populates="credit_note", cascade="all, delete-orphan"
     )

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from accura.modules.accounting.application.ledger_query import LedgerQueryService
 from accura.modules.accounting.application.post_on_behalf import (
     PostingLine,
     PostingResult,
@@ -24,11 +25,17 @@ from accura.modules.accounting.domain.errors import (
     UnbalancedJournalError,
 )
 from accura.modules.accounting.domain.journals import Journal, JournalLine, JournalStatus
+from accura.modules.accounting.domain.ledger_query import (
+    AccountActivity,
+    AccountIdentity,
+    LedgerMovement,
+)
 from accura.modules.accounting.domain.periods import Period, PeriodStatus
 from accura.modules.accounting.infrastructure.factory import (
     EntityCurrencySource,
     OrganizationEntityDirectory,
     build_accounting_use_cases,
+    build_ledger_query_service,
 )
 from accura.modules.accounting.infrastructure.python_accounting.schema import (
     ensure_engine_schema,
@@ -64,4 +71,9 @@ __all__ = [
     "build_accounting_use_cases",
     "ensure_engine_schema",
     "ReversalResult",
+    "AccountActivity",
+    "AccountIdentity",
+    "LedgerMovement",
+    "LedgerQueryService",
+    "build_ledger_query_service",
 ]

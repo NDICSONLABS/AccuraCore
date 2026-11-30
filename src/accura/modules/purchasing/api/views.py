@@ -426,3 +426,24 @@ def reverse_payment(request: Request) -> dict[str, Any]:
         }
 
     return _idempotent(request, entity_id, "purchasing.payment.reverse", action)
+
+
+@view_config(route_name="purchasing.debit_note.reverse", request_method="POST", renderer="json")
+def reverse_debit_note(request: Request) -> dict[str, Any]:
+    require_csrf(request)
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.PURCHASING_REVERSE, entity_id)
+    services: PurchasingUseCases = request.purchasing
+    session: Session = request.dbsession
+    note_id = request.matchdict["debit_note_id"]
+    user_id = current_user_id(request)
+    reason = str(json_object(request).get("reason", ""))
+
+    def action() -> dict[str, Any]:
+        note = services.debit_notes.reverse(session, entity_id, note_id, reason, user_id)
+        return {
+            "status": note.status.value,
+            "reversal_journal_id": note.reversal_journal_id,
+        }
+
+    return _idempotent(request, entity_id, "purchasing.debit_note.reverse", action)
