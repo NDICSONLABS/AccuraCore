@@ -111,3 +111,40 @@ Atomicity, idempotency, immutability and reversal still apply.
 Scope limit: post-posting allocation is permitted in default mode (sub-ledger only,
 no GL effect). In advances mode it is blocked in Phase 5B because it requires an
 Advances->AR reclassification journal that has not been specified.
+
+## R-5 — Advances impairment routing (Q5/Q6/Q7) — RESOLVED
+
+The `xx9` series is *Dépréciations des avances et acomptes versus sur
+immobilisations*. It impairs accounts 251 / 252, which the Bilan presents on the
+dedicated advance lines AG and AN — not on the underlying asset lines.
+
+- `2919` → **AG** only. Removed from AE and AF.
+- `2939` and `2949` → **AN** only. Removed from AJ, AK, AL and AM.
+- `2951` → AG and `2952` → AN, as printed in Section 6.
+
+Resulting amortissement/dépréciation sets (no overlaps):
+AE `2812,2813,2814,2912,2913,2914` · AF `2818,2918` · AG `2951,2919`
+AJ `2831,2832,2833,2931,2932,2933` · AK `2834,2835,2838,2934,2935,2938`
+AL `284 sauf 2845`, `294 sauf 2945 et 2949` · AM `2845,2945`
+AN `2952,2939,2949`
+
+This makes AG and AN (Brut − Amort/Déprec = Net) reconcile to Note 5B and
+Note 5D bis, and eliminates the double counting the printed table would cause.
+
+## R-6 — Compte de résultat sign convention — CONFIRMED
+
+Charges TA..TL and TN are positive magnitudes. Section 6 `+`/`-` prefixes denote
+normal balance direction, not display sign. Therefore `XC = XA - XB`,
+`XD = TM - TN`, `XE = XC + XD` evaluate without sign inversion.
+
+Credit-balance contra-expense accounts (603 stock variations where closing stock
+exceeds opening, 6419 / 669 tax and social rebates per Notes 27 and 29A) evaluate
+negative inside TB, TE, TH, TJ and reduce XB. This falls out of computing
+`movement_debit - movement_credit` per expense account; no special case is coded.
+
+## R-7 — DI includes 599 as printed — REVIEW
+
+Section 6 lists DI as `Soldes créditeurs: 42, 43, 44, 45, 47 (sauf 479),
+499 (sauf 4998), 599`. Account 599 is a trésorerie dépréciation, which sits oddly
+on a liability line. It is mapped as printed. If the Bilan fails to balance and
+the difference equals the 599 balance, revisit this entry first.

@@ -5,10 +5,15 @@ from datetime import date
 from decimal import Decimal
 from typing import Protocol
 
+from accura.modules.reporting.domain.configuration import EntityReportConfig
 from accura.modules.reporting.domain.reports import (
     AccountSums,
     LedgerMovement,
     ReportAccount,
+)
+from accura.modules.reporting.domain.statements import (
+    StatementDefinition,
+    StatementKind,
 )
 
 
@@ -27,3 +32,14 @@ class LedgerSource(Protocol):
 
 class EntityDirectory(Protocol):
     def currency_code(self, entity_id: str) -> str: ...
+
+
+class StatementDefinitionRepository(Protocol):
+    def save(self, definition: StatementDefinition) -> None: ...
+    def get(self, kind: StatementKind, version: str) -> StatementDefinition | None: ...
+    def list_definitions(self) -> Sequence[StatementDefinition]: ...
+
+
+class EntityReportConfigRepository(Protocol):
+    def save(self, config: EntityReportConfig) -> None: ...
+    def get(self, entity_id: str) -> EntityReportConfig | None: ...

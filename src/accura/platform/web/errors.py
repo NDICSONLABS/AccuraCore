@@ -37,6 +37,8 @@ from accura.modules.purchasing.public import (
 from accura.modules.reporting.public import (
     AccountNotInEntityError,
     InvalidDateRangeError,
+    ReportConfigurationError,
+    StatementDefinitionError,
 )
 from accura.modules.sales.public import (
     AllocationError,
@@ -262,3 +264,15 @@ def invalid_date_range(exc: InvalidDateRangeError, request: Request) -> dict[str
 def account_not_in_entity(exc: AccountNotInEntityError, request: Request) -> dict[str, Any]:
     request.response.status_code = 404
     return _envelope(request, "ACCOUNT_NOT_FOUND", str(exc))
+
+
+@exception_view_config(StatementDefinitionError, renderer="json")
+def statement_definition_error(exc: StatementDefinitionError, request: Request) -> dict[str, Any]:
+    request.response.status_code = 422
+    return _envelope(request, "STATEMENT_DEFINITION", str(exc))
+
+
+@exception_view_config(ReportConfigurationError, renderer="json")
+def report_configuration_error(exc: ReportConfigurationError, request: Request) -> dict[str, Any]:
+    request.response.status_code = 422
+    return _envelope(request, "REPORT_CONFIGURATION", str(exc))

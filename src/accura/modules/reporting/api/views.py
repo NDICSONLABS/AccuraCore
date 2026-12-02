@@ -5,11 +5,16 @@ from typing import Any
 
 from pyramid.request import Request
 from pyramid.view import view_config
+from sqlalchemy.orm import Session
 
 from accura.modules.identity.public import Permission
+from accura.modules.reporting.domain.configuration import ResultPresentation
 from accura.modules.reporting.domain.reports import GeneralLedger, TrialBalance
-from accura.modules.reporting.public import ReportingUseCases
-from accura.platform.security.helpers import authorize_entity
+from accura.modules.reporting.domain.statement_results import FinancialStatement
+from accura.modules.reporting.domain.statements import SYCEBUNOL_VERSION
+from accura.modules.reporting.public import ReportingUseCases, install_sycebunol_definitions
+from accura.platform.security.helpers import authorize_entity, require_csrf
+from accura.platform.web.requests import json_object
 from accura.shared_kernel.errors import ValidationError
 
 
@@ -132,3 +137,110 @@ def general_ledger(request: Request) -> dict[str, Any]:
         offset=_int_param(request, "offset", 0),
     )
     return _general_ledger_body(report)
+
+
+@view_config(route_name="reporting.configuration", request_method="GET", renderer="json")
+def get_configuration(request: Request) -> dict[str, Any]:
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.REPORTS_VIEW, entity_id)
+    services: ReportingUseCases = request.reporting
+    config = services.configuration.get(entity_id)
+    return {
+        "entity_id": config.entity_id,
+        "result_presentation": config.result_presentation.value,
+    }
+
+
+@view_config(route_name="reporting.configuration", request_method="POST", renderer="json")
+def set_configuration(request: Request) -> dict[str, Any]:
+    require_csrf(request)
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.ENTITY_MANAGE, entity_id)
+    services: ReportingUseCases = request.reporting
+    data = json_object(request)
+    raw = data.get("result_presentation", ResultPresentation.MAPPED_ACCOUNTS.value)
+    config = services.configuration.set_result_presentation(entity_id, str(raw))
+    return {
+        "entity_id": config.entity_id,
+        "result_presentation": config.result_presentation.value,
+    }
+
+
+def _statement_body(report: FinancialStatement) -> dict[str, Any]:
+    return {
+        "entity_id": report.entity_id,
+        "kind": report.kind.value,
+        "version": report.version,
+        "currency_code": report.currency_code,
+        "start_date": report.start_date.isoformat(),
+        "end_date": report.end_date.isoformat(),
+        "result_presentation": report.result_presentation.value,
+        "generated_at": report.generated_at.isoformat(),
+        "lines": [
+            {
+                "ref": line.ref,
+                "label": line.label,
+                "kind": line.kind.value,
+                "position": line.position,
+                "side": line.side.value if line.side is not None else None,
+                "amount": str(line.amount),
+            }
+            for line in report.lines
+        ],
+        "controls": [
+            {
+                "code": control.code,
+                "label": control.label,
+                "passed": control.passed,
+                "left": str(control.left),
+                "right": str(control.right),
+            }
+            for control in report.controls
+        ],
+        "unmapped_codes": list(report.unmapped_codes),
+    }
+
+
+@view_config(route_name="reporting.compte_resultat", request_method="GET", renderer="json")
+def compte_resultat(request: Request) -> dict[str, Any]:
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.REPORTS_VIEW, entity_id)
+    services: ReportingUseCases = request.reporting
+    version = request.params.get("version", SYCEBUNOL_VERSION)
+    report = services.statements.compte_resultat(
+        entity_id,
+        _date_param(request, "start_date"),
+        _date_param(request, "end_date"),
+        version,
+    )
+    return _statement_body(report)
+
+
+@view_config(route_name="reporting.install_sycebunol", request_method="POST", renderer="json")
+def install_sycebunol(request: Request) -> dict[str, Any]:
+    require_csrf(request)
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.ENTITY_MANAGE, entity_id)
+    session: Session = request.dbsession
+    installed = install_sycebunol_definitions(session)
+    return {
+        "installed": [
+            {"kind": definition.kind.value, "version": definition.version}
+            for definition in installed
+        ]
+    }
+
+
+@view_config(route_name="reporting.bilan", request_method="GET", renderer="json")
+def bilan(request: Request) -> dict[str, Any]:
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.REPORTS_VIEW, entity_id)
+    services: ReportingUseCases = request.reporting
+    version = request.params.get("version", SYCEBUNOL_VERSION)
+    report = services.statements.bilan(
+        entity_id,
+        _date_param(request, "start_date"),
+        _date_param(request, "end_date"),
+        version,
+    )
+    return _statement_body(report)

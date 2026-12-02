@@ -13,3 +13,11 @@ class InvalidDateRangeError(ReportingError):
 
 class AccountNotInEntityError(ReportingError):
     """Requested account does not belong to the authorized entity."""
+
+
+class StatementDefinitionError(ReportingError):
+    """A statement definition or its account mapping is structurally invalid."""
+
+
+class ReportConfigurationError(ReportingError):
+    """Report configuration value is not recognised."""
