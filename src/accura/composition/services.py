@@ -177,7 +177,9 @@ def wire_services(config: Configurator) -> None:
         session: Session = request.dbsession
         org: OrganizationUseCases = request.organization
         return build_reporting_use_cases(
-            session, ReportingEntityDirectory(_ReportingCurrencySource(org))
+            session,
+            ReportingEntityDirectory(_ReportingCurrencySource(org)),
+            audit=request.audit,
         )
 
     def auth_record(request: Request) -> SessionRecord | None:

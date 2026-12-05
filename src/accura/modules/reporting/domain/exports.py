@@ -1,0 +1,45 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
+from enum import StrEnum
+
+MAX_EXPORT_ROWS = 10_000
+EXPORT_SCHEMA_VERSION = "1"
+
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+class ExportFormat(StrEnum):
+    CSV = "CSV"
+
+
+class ExportKind(StrEnum):
+    TRIAL_BALANCE = "TRIAL_BALANCE"
+    GENERAL_LEDGER = "GENERAL_LEDGER"
+
+
+def escape_csv_cell(value: str) -> str:
+    """Neutralise spreadsheet formula injection without destroying numbers.
+
+    A cell whose first character can start a formula is prefixed with an apostrophe
+    UNLESS the whole cell parses as a Decimal. Genuine negative amounts therefore
+    remain numeric, while '-SUM(A1)' or '=cmd|...' are defused.
+    """
+    if not value or value[0] not in _FORMULA_PREFIXES:
+        return value
+    try:
+        Decimal(value)
+    except InvalidOperation:
+        return "'" + value
+    return value
+
+
+@dataclass(frozen=True)
+class ExportDocument:
+    kind: ExportKind
+    filename: str
+    media_type: str
+    content: str
+    row_count: int
+    metadata: tuple[tuple[str, str], ...]

@@ -7,7 +7,9 @@ from typing import Protocol
 from sqlalchemy.orm import Session
 
 from accura.modules.accounting.public import build_ledger_query_service
+from accura.modules.audit.public import AuditSink, RecordingAuditSink, SqlAlchemyAuditStore
 from accura.modules.reporting.application.manage_cash_flow import ManageCashFlow
+from accura.modules.reporting.application.manage_exports import ManageExports
 from accura.modules.reporting.application.manage_report_configuration import (
     ManageReportConfiguration,
 )
@@ -21,6 +23,7 @@ from accura.modules.reporting.domain.statements import StatementDefinition
 from accura.modules.reporting.infrastructure.accounting_gateway import (
     AccountingLedgerSource,
 )
+from accura.modules.reporting.infrastructure.csv_export import CsvExportRenderer
 from accura.modules.reporting.infrastructure.sqlalchemy.repositories import (
     SqlAlchemyEntityReportConfigRepository,
     SqlAlchemyStatementDefinitionRepository,
@@ -54,19 +57,30 @@ class ReportingUseCases:
     configuration: ManageReportConfiguration
     statements: ManageStatements
     cash_flow: ManageCashFlow
+    exports: ManageExports
 
 
-def build_reporting_use_cases(session: Session, entities: EntityDirectory) -> ReportingUseCases:
+def build_reporting_use_cases(
+    session: Session,
+    entities: EntityDirectory,
+    *,
+    audit: AuditSink | None = None,
+) -> ReportingUseCases:
     ledger = AccountingLedgerSource(build_ledger_query_service(session))
     definitions = SqlAlchemyStatementDefinitionRepository(session)
     configs = SqlAlchemyEntityReportConfigRepository(session)
     configuration = ManageReportConfiguration(configs)
+    reports = ManageReports(ledger, entities)
+    sink: AuditSink = (
+        audit if audit is not None else RecordingAuditSink(SqlAlchemyAuditStore(session), None)
+    )
     return ReportingUseCases(
-        reports=ManageReports(ledger, entities),
+        reports=reports,
         statement_mapping=ManageStatementMapping(definitions),
         configuration=configuration,
         statements=ManageStatements(ledger, entities, definitions, configuration),
         cash_flow=ManageCashFlow(ledger, entities, configuration),
+        exports=ManageExports(reports, sink, CsvExportRenderer()),
     )
 
 

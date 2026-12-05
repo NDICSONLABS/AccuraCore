@@ -36,6 +36,7 @@ from accura.modules.purchasing.public import (
 )
 from accura.modules.reporting.public import (
     AccountNotInEntityError,
+    ExportLimitError,
     InvalidDateRangeError,
     ReportConfigurationError,
     StatementDefinitionError,
@@ -276,3 +277,9 @@ def statement_definition_error(exc: StatementDefinitionError, request: Request) 
 def report_configuration_error(exc: ReportConfigurationError, request: Request) -> dict[str, Any]:
     request.response.status_code = 422
     return _envelope(request, "REPORT_CONFIGURATION", str(exc))
+
+
+@exception_view_config(ExportLimitError, renderer="json")
+def export_limit(exc: ExportLimitError, request: Request) -> dict[str, Any]:
+    request.response.status_code = 422
+    return _envelope(request, "EXPORT_LIMIT", str(exc))

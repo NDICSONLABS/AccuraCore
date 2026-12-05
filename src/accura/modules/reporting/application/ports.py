@@ -47,3 +47,14 @@ class StatementDefinitionRepository(Protocol):
 class EntityReportConfigRepository(Protocol):
     def save(self, config: EntityReportConfig) -> None: ...
     def get(self, entity_id: str) -> EntityReportConfig | None: ...
+
+
+class ExportRenderer(Protocol):
+    """Renders an export artifact. Implemented in infrastructure."""
+
+    def render(
+        self,
+        metadata: Sequence[tuple[str, str]],
+        headers: Sequence[str],
+        rows: Sequence[Sequence[str]],
+    ) -> str: ...

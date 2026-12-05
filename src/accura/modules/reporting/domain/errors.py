@@ -21,3 +21,7 @@ class StatementDefinitionError(ReportingError):
 
 class ReportConfigurationError(ReportingError):
     """Report configuration value is not recognised."""
+
+
+class ExportLimitError(ReportingError):
+    """Requested export exceeds the synchronous row cap."""

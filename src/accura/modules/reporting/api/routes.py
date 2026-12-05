@@ -13,3 +13,5 @@ def includeme(config: Configurator) -> None:
     config.add_route("reporting.tableau_flux", f"{base}/tableau-flux")
     config.add_route("reporting.cash_flow_configuration", f"{base}/cash-flow-configuration")
     config.add_route("reporting.install_sycebunol", f"{base}/sycebunol/install")
+    config.add_route("reporting.export.trial_balance", f"{base}/export/trial-balance")
+    config.add_route("reporting.export.general_ledger", f"{base}/export/general-ledger")

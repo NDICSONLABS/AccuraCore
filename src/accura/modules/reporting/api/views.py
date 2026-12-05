@@ -4,6 +4,7 @@ from datetime import date
 from typing import Any
 
 from pyramid.request import Request
+from pyramid.response import Response
 from pyramid.view import view_config
 from sqlalchemy.orm import Session
 
@@ -13,11 +14,12 @@ from accura.modules.reporting.domain.cash_flow import (
     CashFlowStatement,
 )
 from accura.modules.reporting.domain.configuration import ResultPresentation
+from accura.modules.reporting.domain.exports import ExportDocument
 from accura.modules.reporting.domain.reports import GeneralLedger, TrialBalance
 from accura.modules.reporting.domain.statement_results import FinancialStatement
 from accura.modules.reporting.domain.statements import SYCEBUNOL_VERSION
 from accura.modules.reporting.public import ReportingUseCases, install_sycebunol_definitions
-from accura.platform.security.helpers import authorize_entity, require_csrf
+from accura.platform.security.helpers import authorize_entity, current_user_id, require_csrf
 from accura.platform.web.requests import json_object
 from accura.shared_kernel.errors import ValidationError
 
@@ -360,3 +362,46 @@ def set_cash_flow_configuration(request: Request) -> dict[str, Any]:
             for rule in config.cash_flow_rules
         ],
     }
+
+
+def _export_response(request: Request, document: ExportDocument) -> Response:
+    response = request.response
+    response.body = document.content.encode("utf-8-sig")
+    response.content_type = document.media_type
+    response.charset = "utf-8"
+    response.content_disposition = f'attachment; filename="{document.filename}"'
+    for label, value in document.metadata:
+        response.headers[f"X-Report-{label.replace(' ', '-')}"] = value
+    return response
+
+
+@view_config(route_name="reporting.export.trial_balance", request_method="GET")
+def export_trial_balance(request: Request) -> Response:
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.REPORTS_EXPORT, entity_id)
+    services: ReportingUseCases = request.reporting
+    document = services.exports.export_trial_balance(
+        entity_id,
+        _date_param(request, "start_date"),
+        _date_param(request, "end_date"),
+        current_user_id(request),
+    )
+    return _export_response(request, document)
+
+
+@view_config(route_name="reporting.export.general_ledger", request_method="GET")
+def export_general_ledger(request: Request) -> Response:
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.REPORTS_EXPORT, entity_id)
+    account_id = request.params.get("account_id")
+    if not account_id:
+        raise ValidationError("Query parameter 'account_id' is required.")
+    services: ReportingUseCases = request.reporting
+    document = services.exports.export_general_ledger(
+        entity_id,
+        account_id,
+        _date_param(request, "start_date"),
+        _date_param(request, "end_date"),
+        current_user_id(request),
+    )
+    return _export_response(request, document)
