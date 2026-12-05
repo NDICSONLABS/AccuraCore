@@ -7,6 +7,7 @@ from typing import Protocol
 from sqlalchemy.orm import Session
 
 from accura.modules.accounting.public import build_ledger_query_service
+from accura.modules.reporting.application.manage_cash_flow import ManageCashFlow
 from accura.modules.reporting.application.manage_report_configuration import (
     ManageReportConfiguration,
 )
@@ -52,6 +53,7 @@ class ReportingUseCases:
     statement_mapping: ManageStatementMapping
     configuration: ManageReportConfiguration
     statements: ManageStatements
+    cash_flow: ManageCashFlow
 
 
 def build_reporting_use_cases(session: Session, entities: EntityDirectory) -> ReportingUseCases:
@@ -64,6 +66,7 @@ def build_reporting_use_cases(session: Session, entities: EntityDirectory) -> Re
         statement_mapping=ManageStatementMapping(definitions),
         configuration=configuration,
         statements=ManageStatements(ledger, entities, definitions, configuration),
+        cash_flow=ManageCashFlow(ledger, entities, configuration),
     )
 
 

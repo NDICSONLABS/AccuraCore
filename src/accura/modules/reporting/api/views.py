@@ -8,6 +8,10 @@ from pyramid.view import view_config
 from sqlalchemy.orm import Session
 
 from accura.modules.identity.public import Permission
+from accura.modules.reporting.domain.cash_flow import (
+    CashFlowRule,
+    CashFlowStatement,
+)
 from accura.modules.reporting.domain.configuration import ResultPresentation
 from accura.modules.reporting.domain.reports import GeneralLedger, TrialBalance
 from accura.modules.reporting.domain.statement_results import FinancialStatement
@@ -148,6 +152,17 @@ def get_configuration(request: Request) -> dict[str, Any]:
     return {
         "entity_id": config.entity_id,
         "result_presentation": config.result_presentation.value,
+        "cash_flow_method": config.cash_flow_method.value,
+        "cash_account_prefixes": list(config.cash_account_prefixes),
+        "treasury_balance_prefixes": list(config.treasury_balance_prefixes),
+        "rules": [
+            {
+                "ref": rule.ref,
+                "prefixes": list(rule.prefixes),
+                "excludes": list(rule.excludes),
+            }
+            for rule in config.cash_flow_rules
+        ],
     }
 
 
@@ -244,3 +259,104 @@ def bilan(request: Request) -> dict[str, Any]:
         version,
     )
     return _statement_body(report)
+
+
+def _cash_flow_body(report: CashFlowStatement) -> dict[str, Any]:
+    return {
+        "entity_id": report.entity_id,
+        "method": report.method.value,
+        "currency_code": report.currency_code,
+        "start_date": report.start_date.isoformat(),
+        "end_date": report.end_date.isoformat(),
+        "opening_net_treasury": str(report.opening_net_treasury),
+        "closing_net_treasury": str(report.closing_net_treasury),
+        "unclassified_cash": str(report.unclassified_cash),
+        "operating_adjustment": str(report.operating_adjustment),
+        "generated_at": report.generated_at.isoformat(),
+        "lines": [
+            {"ref": line.ref, "label": line.label, "amount": str(line.amount)}
+            for line in report.lines
+        ],
+        "controls": [
+            {
+                "code": control.code,
+                "label": control.label,
+                "passed": control.passed,
+                "left": str(control.left),
+                "right": str(control.right),
+            }
+            for control in report.controls
+        ],
+    }
+
+
+@view_config(route_name="reporting.tableau_flux", request_method="GET", renderer="json")
+def tableau_flux(request: Request) -> dict[str, Any]:
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.REPORTS_VIEW, entity_id)
+    services: ReportingUseCases = request.reporting
+    report = services.cash_flow.generate(
+        entity_id,
+        _date_param(request, "start_date"),
+        _date_param(request, "end_date"),
+    )
+    return _cash_flow_body(report)
+
+
+@view_config(
+    route_name="reporting.cash_flow_configuration",
+    request_method="POST",
+    renderer="json",
+)
+def set_cash_flow_configuration(request: Request) -> dict[str, Any]:
+    require_csrf(request)
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.ENTITY_MANAGE, entity_id)
+    services: ReportingUseCases = request.reporting
+    data = json_object(request)
+
+    raw_rules = data.get("rules", [])
+    if not isinstance(raw_rules, list):
+        raise ValidationError("'rules' must be a list.")
+    rules: list[CashFlowRule] = []
+    for raw in raw_rules:
+        if not isinstance(raw, dict):
+            raise ValidationError("Each rule must be an object.")
+        prefixes = raw.get("prefixes", [])
+        excludes = raw.get("excludes", [])
+        if not isinstance(prefixes, list) or not isinstance(excludes, list):
+            raise ValidationError("Rule prefixes and excludes must be lists.")
+        rules.append(
+            CashFlowRule(
+                ref=str(raw.get("ref", "")),
+                prefixes=tuple(str(p) for p in prefixes),
+                excludes=tuple(str(e) for e in excludes),
+            )
+        )
+
+    cash_prefixes = data.get("cash_account_prefixes")
+    treasury_prefixes = data.get("treasury_balance_prefixes")
+    if not isinstance(cash_prefixes, list) or not isinstance(treasury_prefixes, list):
+        raise ValidationError("cash_account_prefixes and treasury_balance_prefixes must be lists.")
+
+    config = services.configuration.set_cash_flow_configuration(
+        entity_id,
+        str(data.get("method", "DIRECT")),
+        tuple(str(p) for p in cash_prefixes),
+        tuple(str(p) for p in treasury_prefixes),
+        tuple(rules),
+    )
+    return {
+        "entity_id": config.entity_id,
+        "cash_flow_method": config.cash_flow_method.value,
+        "cash_account_prefixes": list(config.cash_account_prefixes),
+        "treasury_balance_prefixes": list(config.treasury_balance_prefixes),
+        "rules": [
+            {
+                "ref": rule.ref,
+                "prefixes": list(rule.prefixes),
+                "excludes": list(rule.excludes),
+            }
+            for rule in config.cash_flow_rules
+        ],
+    }

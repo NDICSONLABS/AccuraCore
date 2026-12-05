@@ -56,3 +56,15 @@ class LedgerMovement:
     narration: str
     debit: Decimal
     credit: Decimal
+
+
+@dataclass(frozen=True)
+class JournalLineRecord:
+    """One posted journal line, with its account code, for counterpart tracing."""
+
+    journal_id: str
+    journal_reference: str
+    entry_date: date
+    account_code: str
+    debit: Decimal
+    credit: Decimal

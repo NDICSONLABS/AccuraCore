@@ -28,6 +28,7 @@ from accura.modules.accounting.domain.journals import Journal, JournalLine, Jour
 from accura.modules.accounting.domain.ledger_query import (
     AccountActivity,
     AccountIdentity,
+    JournalLineRecord,
     LedgerMovement,
 )
 from accura.modules.accounting.domain.periods import Period, PeriodStatus
@@ -75,5 +76,6 @@ __all__ = [
     "AccountIdentity",
     "LedgerMovement",
     "LedgerQueryService",
+    "JournalLineRecord",
     "build_ledger_query_service",
 ]

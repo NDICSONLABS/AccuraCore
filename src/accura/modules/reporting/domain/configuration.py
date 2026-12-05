@@ -1,7 +1,14 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
+
+from accura.modules.reporting.domain.cash_flow import (
+    DEFAULT_CASH_ACCOUNT_PREFIXES,
+    DEFAULT_TREASURY_BALANCE_PREFIXES,
+    CashFlowMethod,
+    CashFlowRule,
+)
 
 
 class ResultPresentation(StrEnum):
@@ -28,3 +35,7 @@ DEFAULT_RESULT_PRESENTATION = ResultPresentation.MAPPED_ACCOUNTS
 class EntityReportConfig:
     entity_id: str
     result_presentation: ResultPresentation = DEFAULT_RESULT_PRESENTATION
+    cash_flow_method: CashFlowMethod = CashFlowMethod.DIRECT
+    cash_account_prefixes: tuple[str, ...] = DEFAULT_CASH_ACCOUNT_PREFIXES
+    treasury_balance_prefixes: tuple[str, ...] = DEFAULT_TREASURY_BALANCE_PREFIXES
+    cash_flow_rules: tuple[CashFlowRule, ...] = field(default_factory=tuple)

@@ -15,6 +15,7 @@ from accura.modules.accounting.domain.ledger_query import (
     ZERO,
     AccountActivity,
     AccountIdentity,
+    JournalLineRecord,
     LedgerMovement,
 )
 from accura.modules.accounting.domain.periods import Period, PeriodStatus
@@ -282,6 +283,42 @@ class SqlAlchemyLedgerQueryRepository:
                 credit=Decimal(str(credit)),
             )
             for journal_id, reference, entry_date, narration, debit, credit in (
+                self._s.execute(stmt).all()
+            )
+        ]
+
+    def journal_lines(
+        self, entity_id: str, start_date: date, end_date: date
+    ) -> Sequence[JournalLineRecord]:
+        stmt = (
+            sa.select(
+                JournalModel.id,
+                JournalModel.reference,
+                JournalModel.date,
+                AccountModel.code,
+                JournalLineModel.debit,
+                JournalLineModel.credit,
+            )
+            .join(JournalModel, JournalLineModel.journal_id == JournalModel.id)
+            .join(AccountModel, JournalLineModel.account_id == AccountModel.id)
+            .where(
+                JournalModel.entity_id == entity_id,
+                JournalModel.status == JournalStatus.POSTED.value,
+                JournalModel.date >= start_date,
+                JournalModel.date <= end_date,
+            )
+            .order_by(JournalModel.date, JournalModel.id, JournalLineModel.id)
+        )
+        return [
+            JournalLineRecord(
+                journal_id=str(journal_id),
+                journal_reference=str(reference),
+                entry_date=entry_date,
+                account_code=str(code),
+                debit=Decimal(str(debit)),
+                credit=Decimal(str(credit)),
+            )
+            for journal_id, reference, entry_date, code, debit, credit in (
                 self._s.execute(stmt).all()
             )
         ]

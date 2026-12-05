@@ -51,3 +51,7 @@ class EntityReportConfigModel(TimestampMixin, Base):
     result_presentation: Mapped[str] = mapped_column(
         String(24), nullable=False, default=DEFAULT_RESULT_PRESENTATION.value
     )
+    cash_flow_method: Mapped[str] = mapped_column(String(16), nullable=False, default="DIRECT")
+    cash_account_prefixes: Mapped[list[str]] = mapped_column(sa.JSON, nullable=False)
+    treasury_balance_prefixes: Mapped[list[str]] = mapped_column(sa.JSON, nullable=False)
+    cash_flow_rules: Mapped[list[dict[str, Any]]] = mapped_column(sa.JSON, nullable=False)

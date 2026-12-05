@@ -8,6 +8,7 @@ from accura.modules.accounting.application.ports import LedgerQueryRepository
 from accura.modules.accounting.domain.ledger_query import (
     AccountActivity,
     AccountIdentity,
+    JournalLineRecord,
     LedgerMovement,
 )
 from accura.shared_kernel.errors import ValidationError
@@ -45,3 +46,9 @@ class LedgerQueryService:
     def _validate_range(start_date: date, end_date: date) -> None:
         if end_date < start_date:
             raise ValidationError("End date must not precede start date.")
+
+    def journal_lines(
+        self, entity_id: str, start_date: date, end_date: date
+    ) -> Sequence[JournalLineRecord]:
+        self._validate_range(start_date, end_date)
+        return self._queries.journal_lines(entity_id, start_date, end_date)

@@ -12,6 +12,7 @@ from accura.modules.accounting.domain.journals import Journal
 from accura.modules.accounting.domain.ledger_query import (
     AccountActivity,
     AccountIdentity,
+    JournalLineRecord,
     LedgerMovement,
 )
 from accura.modules.accounting.domain.periods import Period
@@ -67,3 +68,7 @@ class LedgerQueryRepository(Protocol):
     def movements(
         self, entity_id: str, account_id: str, start_date: date, end_date: date
     ) -> Sequence[LedgerMovement]: ...
+
+    def journal_lines(
+        self, entity_id: str, start_date: date, end_date: date
+    ) -> Sequence[JournalLineRecord]: ...

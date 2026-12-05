@@ -5,6 +5,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Protocol
 
+from accura.modules.accounting.public import JournalLineRecord
 from accura.modules.reporting.domain.configuration import EntityReportConfig
 from accura.modules.reporting.domain.reports import (
     AccountSums,
@@ -28,6 +29,9 @@ class LedgerSource(Protocol):
     def movements(
         self, entity_id: str, account_id: str, start_date: date, end_date: date
     ) -> Sequence[LedgerMovement]: ...
+    def journal_lines(
+        self, entity_id: str, start_date: date, end_date: date
+    ) -> Sequence[JournalLineRecord]: ...
 
 
 class EntityDirectory(Protocol):

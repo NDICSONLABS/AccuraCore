@@ -1,5 +1,11 @@
 from __future__ import annotations
 
+from accura.modules.reporting.domain.cash_flow import (
+    CashFlowLineResult,
+    CashFlowMethod,
+    CashFlowRule,
+    CashFlowStatement,
+)
 from accura.modules.reporting.domain.configuration import (
     DEFAULT_RESULT_PRESENTATION,
     EntityReportConfig,
@@ -74,4 +80,8 @@ __all__ = [
     "StatementLineResult",
     "SYCEBUNOL_VERSION",
     "install_sycebunol_definitions",
+    "CashFlowLineResult",
+    "CashFlowMethod",
+    "CashFlowRule",
+    "CashFlowStatement",
 ]

@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from datetime import date
 from decimal import Decimal
 
-from accura.modules.accounting.public import LedgerQueryService
+from accura.modules.accounting.public import JournalLineRecord, LedgerQueryService
 from accura.modules.reporting.domain.reports import (
     AccountSums,
     LedgerMovement,
@@ -65,3 +65,8 @@ class AccountingLedgerSource:
             )
             for movement in self._service.movements(entity_id, account_id, start_date, end_date)
         ]
+
+    def journal_lines(
+        self, entity_id: str, start_date: date, end_date: date
+    ) -> Sequence[JournalLineRecord]:
+        return self._service.journal_lines(entity_id, start_date, end_date)

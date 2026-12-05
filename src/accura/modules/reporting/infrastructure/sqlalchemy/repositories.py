@@ -7,6 +7,7 @@ import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from accura.modules.reporting.domain.cash_flow import CashFlowMethod, CashFlowRule
 from accura.modules.reporting.domain.configuration import (
     EntityReportConfig,
     ResultPresentation,
@@ -146,10 +147,35 @@ class SqlAlchemyEntityReportConfigRepository:
             m = EntityReportConfigModel(entity_id=config.entity_id)
             self._s.add(m)
         m.result_presentation = config.result_presentation.value
+        m.cash_flow_method = config.cash_flow_method.value
+        m.cash_account_prefixes = list(config.cash_account_prefixes)
+        m.treasury_balance_prefixes = list(config.treasury_balance_prefixes)
+        m.cash_flow_rules = [
+            {
+                "ref": rule.ref,
+                "prefixes": list(rule.prefixes),
+                "excludes": list(rule.excludes),
+            }
+            for rule in config.cash_flow_rules
+        ]
         self._s.flush()
 
     def get(self, entity_id: str) -> EntityReportConfig | None:
         m = self._s.get(EntityReportConfigModel, entity_id)
         if m is None:
             return None
-        return EntityReportConfig(m.entity_id, ResultPresentation(m.result_presentation))
+        return EntityReportConfig(
+            entity_id=m.entity_id,
+            result_presentation=ResultPresentation(m.result_presentation),
+            cash_flow_method=CashFlowMethod(m.cash_flow_method),
+            cash_account_prefixes=tuple(m.cash_account_prefixes),
+            treasury_balance_prefixes=tuple(m.treasury_balance_prefixes),
+            cash_flow_rules=tuple(
+                CashFlowRule(
+                    ref=str(raw["ref"]),
+                    prefixes=tuple(str(p) for p in raw["prefixes"]),
+                    excludes=tuple(str(e) for e in raw.get("excludes", [])),
+                )
+                for raw in m.cash_flow_rules
+            ),
+        )
