@@ -98,6 +98,25 @@ class SqlAlchemyPeriodRepository:
             for m in self._s.execute(stmt).scalars()
         ]
 
+    def overlapping(self, entity_id: str, start_date: date, end_date: date) -> Sequence[Period]:
+        """Periods whose inclusive date range intersects the given range."""
+        stmt = sa.select(PeriodModel).where(
+            PeriodModel.entity_id == entity_id,
+            PeriodModel.start_date <= end_date,
+            PeriodModel.end_date >= start_date,
+        )
+        return [
+            Period(
+                m.id,
+                m.entity_id,
+                m.name,
+                m.start_date,
+                m.end_date,
+                PeriodStatus(m.status),
+            )
+            for m in self._s.execute(stmt).scalars()
+        ]
+
 
 class SqlAlchemyJournalRepository:
     def __init__(self, session: Session) -> None:

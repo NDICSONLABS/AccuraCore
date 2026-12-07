@@ -74,13 +74,15 @@ def build_reporting_use_cases(
     sink: AuditSink = (
         audit if audit is not None else RecordingAuditSink(SqlAlchemyAuditStore(session), None)
     )
+    statements = ManageStatements(ledger, entities, definitions, configuration)
+    cash_flow = ManageCashFlow(ledger, entities, configuration)
     return ReportingUseCases(
         reports=reports,
         statement_mapping=ManageStatementMapping(definitions),
         configuration=configuration,
-        statements=ManageStatements(ledger, entities, definitions, configuration),
-        cash_flow=ManageCashFlow(ledger, entities, configuration),
-        exports=ManageExports(reports, sink, CsvExportRenderer()),
+        statements=statements,
+        cash_flow=cash_flow,
+        exports=ManageExports(reports, sink, CsvExportRenderer(), statements, cash_flow),
     )
 
 

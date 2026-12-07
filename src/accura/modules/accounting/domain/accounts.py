@@ -10,6 +10,7 @@ class AccountType(StrEnum):
     EQUITY = "EQUITY"
     INCOME = "INCOME"
     EXPENSE = "EXPENSE"
+    MEMORANDUM = "MEMORANDUM"
 
 
 @dataclass(frozen=True)

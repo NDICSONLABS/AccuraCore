@@ -17,6 +17,9 @@ class ExportFormat(StrEnum):
 class ExportKind(StrEnum):
     TRIAL_BALANCE = "TRIAL_BALANCE"
     GENERAL_LEDGER = "GENERAL_LEDGER"
+    BILAN = "BILAN"
+    COMPTE_RESULTAT = "COMPTE_RESULTAT"
+    TABLEAU_FLUX = "TABLEAU_FLUX"
 
 
 def escape_csv_cell(value: str) -> str:

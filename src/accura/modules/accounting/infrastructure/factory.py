@@ -6,13 +6,18 @@ from sqlalchemy.orm import Session
 
 from accura.modules.accounting.application.ledger_query import LedgerQueryService
 from accura.modules.accounting.application.manage_accounts import ManageAccounts
+from accura.modules.accounting.application.manage_chart import ManageChart
 from accura.modules.accounting.application.manage_journals import ManageJournals
 from accura.modules.accounting.application.manage_periods import ManagePeriods
 from accura.modules.accounting.application.ports import EntityDirectory
 from accura.modules.accounting.application.use_cases import AccountingUseCases
 from accura.modules.accounting.domain.errors import EngineConfigurationError
+from accura.modules.accounting.infrastructure.chart_source import load_official_chart
 from accura.modules.accounting.infrastructure.python_accounting.gateway import (
     PythonAccountingGateway,
+)
+from accura.modules.accounting.infrastructure.sqlalchemy.chart_repository import (
+    SqlAlchemyChartRepository,
 )
 from accura.modules.accounting.infrastructure.sqlalchemy.repositories import (
     SqlAlchemyAccountRepository,
@@ -52,7 +57,7 @@ def build_accounting_use_cases(
     journals = SqlAlchemyJournalRepository(session)
     return AccountingUseCases(
         accounts=ManageAccounts(accounts),
-        periods=ManagePeriods(periods),
+        periods=ManagePeriods(periods, audit),
         journals=ManageJournals(
             journals, accounts, periods, PythonAccountingGateway(), entities, audit, outbox
         ),
@@ -62,3 +67,9 @@ def build_accounting_use_cases(
 def build_ledger_query_service(session: Session) -> LedgerQueryService:
     """Read-only ledger queries for other modules. No write dependencies."""
     return LedgerQueryService(SqlAlchemyLedgerQueryRepository(session))
+
+
+def build_chart_use_case(session: Session) -> ManageChart:
+    """Official chart installation and entity extension."""
+    chart, warnings = load_official_chart()
+    return ManageChart(SqlAlchemyChartRepository(session), chart, warnings)

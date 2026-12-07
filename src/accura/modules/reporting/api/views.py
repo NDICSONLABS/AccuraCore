@@ -8,6 +8,7 @@ from pyramid.response import Response
 from pyramid.view import view_config
 from sqlalchemy.orm import Session
 
+from accura.modules.accounting.public import AccountingUseCases
 from accura.modules.identity.public import Permission
 from accura.modules.reporting.domain.cash_flow import (
     CashFlowRule,
@@ -400,6 +401,125 @@ def export_general_ledger(request: Request) -> Response:
     document = services.exports.export_general_ledger(
         entity_id,
         account_id,
+        _date_param(request, "start_date"),
+        _date_param(request, "end_date"),
+        current_user_id(request),
+    )
+    return _export_response(request, document)
+
+
+@view_config(route_name="accounting.periods", request_method="GET", renderer="json")
+def list_periods(request: Request) -> dict[str, Any]:
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.ACCOUNTING_VIEW, entity_id)
+    services: AccountingUseCases = request.accounting
+    return {
+        "periods": [
+            {
+                "id": p.id,
+                "name": p.name,
+                "start_date": p.start_date.isoformat(),
+                "end_date": p.end_date.isoformat(),
+                "status": p.status.value,
+            }
+            for p in services.periods.list(entity_id)
+        ]
+    }
+
+
+@view_config(route_name="accounting.period.open", request_method="POST", renderer="json")
+def open_period(request: Request) -> dict[str, Any]:
+    require_csrf(request)
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.PERIOD_CLOSE, entity_id)
+    services: AccountingUseCases = request.accounting
+    services.periods.open(
+        request.matchdict["period_id"],
+        entity_id=entity_id,
+        actor_user_id=current_user_id(request),
+    )
+    return {"status": "OPEN"}
+
+
+@view_config(route_name="accounting.period.close", request_method="POST", renderer="json")
+def close_period(request: Request) -> dict[str, Any]:
+    require_csrf(request)
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.PERIOD_CLOSE, entity_id)
+    services: AccountingUseCases = request.accounting
+    period = services.periods.close(
+        request.matchdict["period_id"],
+        entity_id=entity_id,
+        actor_user_id=current_user_id(request),
+    )
+    return {"status": period.status.value}
+
+
+@view_config(route_name="accounting.period.reopen", request_method="POST", renderer="json")
+def reopen_period(request: Request) -> dict[str, Any]:
+    require_csrf(request)
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.PERIOD_REOPEN, entity_id)
+    services: AccountingUseCases = request.accounting
+    reason = str(json_object(request).get("reason", ""))
+    period = services.periods.reopen(
+        entity_id,
+        request.matchdict["period_id"],
+        current_user_id(request),
+        reason,
+    )
+    return {"status": period.status.value}
+
+
+@view_config(route_name="accounting.period.lock", request_method="POST", renderer="json")
+def lock_period(request: Request) -> dict[str, Any]:
+    require_csrf(request)
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.PERIOD_CLOSE, entity_id)
+    services: AccountingUseCases = request.accounting
+    period = services.periods.lock(
+        entity_id, request.matchdict["period_id"], current_user_id(request)
+    )
+    return {"status": period.status.value}
+
+
+@view_config(route_name="reporting.export.bilan", request_method="GET")
+def export_bilan(request: Request) -> Response:
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.REPORTS_EXPORT, entity_id)
+    services: ReportingUseCases = request.reporting
+    document = services.exports.export_bilan(
+        entity_id,
+        _date_param(request, "start_date"),
+        _date_param(request, "end_date"),
+        current_user_id(request),
+        request.params.get("version", SYCEBUNOL_VERSION),
+    )
+    return _export_response(request, document)
+
+
+@view_config(route_name="reporting.export.compte_resultat", request_method="GET")
+def export_compte_resultat(request: Request) -> Response:
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.REPORTS_EXPORT, entity_id)
+    services: ReportingUseCases = request.reporting
+    document = services.exports.export_compte_resultat(
+        entity_id,
+        _date_param(request, "start_date"),
+        _date_param(request, "end_date"),
+        current_user_id(request),
+        request.params.get("version", SYCEBUNOL_VERSION),
+    )
+    return _export_response(request, document)
+
+
+@view_config(route_name="reporting.export.tableau_flux", request_method="GET")
+def export_tableau_flux(request: Request) -> Response:
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.REPORTS_EXPORT, entity_id)
+    services: ReportingUseCases = request.reporting
+    document = services.exports.export_tableau_flux(
+        entity_id,
         _date_param(request, "start_date"),
         _date_param(request, "end_date"),
         current_user_id(request),

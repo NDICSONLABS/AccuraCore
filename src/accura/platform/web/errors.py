@@ -10,12 +10,17 @@ from pyramid.view import exception_view_config, forbidden_view_config, notfound_
 from accura.modules.accounting.public import (
     AccountingEngineError,
     AccountingError,
+    AccountNotPostableError,
     AmountOutOfRangeError,
+    ChartError,
+    ChartExtensionError,
     DraftJournalImmutableError,
     EngineConfigurationError,
     InvalidPostingDateError,
     JournalAlreadyReversedError,
     PeriodClosedError,
+    PeriodOverlapError,
+    PeriodStateError,
     PostedJournalImmutableError,
     UnbalancedJournalError,
 )
@@ -77,6 +82,11 @@ _ACCOUNTING_ERRORS: dict[type[AccountingError], tuple[int, str]] = {
     JournalAlreadyReversedError: (409, "ALREADY_REVERSED"),
     EngineConfigurationError: (500, "ENGINE_CONFIGURATION"),
     AccountingEngineError: (502, "ACCOUNTING_ENGINE_ERROR"),
+    PeriodOverlapError: (409, "PERIOD_OVERLAP"),
+    PeriodStateError: (409, "PERIOD_STATE"),
+    ChartError: (422, "CHART_INVALID"),
+    ChartExtensionError: (422, "CHART_EXTENSION"),
+    AccountNotPostableError: (409, "ACCOUNT_NOT_POSTABLE"),
 }
 
 

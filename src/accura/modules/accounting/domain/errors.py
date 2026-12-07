@@ -53,3 +53,23 @@ class AmountOutOfRangeError(AccountingEngineError):
 
 class EngineConfigurationError(AccountingEngineError):
     """Engine entity/session context is missing or inconsistent."""
+
+
+class PeriodOverlapError(AccountingError):
+    """A period would overlap an existing period for the same entity."""
+
+
+class PeriodStateError(AccountingError):
+    """Requested transition is not allowed from the current period status."""
+
+
+class ChartError(AccountingError):
+    """The official chart source or its installation is invalid."""
+
+
+class ChartExtensionError(AccountingError):
+    """An entity-defined account code violates the extension rules."""
+
+
+class AccountNotPostableError(AccountingError):
+    """The account is a control node and cannot receive postings."""

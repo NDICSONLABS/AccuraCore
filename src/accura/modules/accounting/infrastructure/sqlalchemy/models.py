@@ -4,7 +4,7 @@ from datetime import date
 from decimal import Decimal
 
 import sqlalchemy as sa
-from sqlalchemy import Date, String, UniqueConstraint
+from sqlalchemy import Boolean, Date, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from accura.platform.database.base import Base, TimestampMixin
@@ -19,6 +19,13 @@ class AccountModel(TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     type: Mapped[str] = mapped_column(String(16), nullable=False)
     engine_account_id: Mapped[int | None] = mapped_column(sa.Integer)
+    label_en: Mapped[str | None] = mapped_column(String(500))
+    parent_code: Mapped[str | None] = mapped_column(String(8))
+    class_number: Mapped[int | None] = mapped_column(sa.Integer)
+    level: Mapped[int | None] = mapped_column(sa.Integer)
+    nature: Mapped[str | None] = mapped_column(String(32))
+    postable: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_official: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
 
 class PeriodModel(TimestampMixin, Base):
