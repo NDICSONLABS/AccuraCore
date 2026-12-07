@@ -7,8 +7,10 @@ from accura.modules.reporting.domain.cash_flow import (
     CashFlowStatement,
 )
 from accura.modules.reporting.domain.configuration import (
+    DEFAULT_IMPAIRMENT_APPORTIONMENT,
     DEFAULT_RESULT_PRESENTATION,
     EntityReportConfig,
+    ImpairmentApportionment,
     ResultPresentation,
 )
 from accura.modules.reporting.domain.errors import (
@@ -94,4 +96,6 @@ __all__ = [
     "ExportFormat",
     "ExportKind",
     "ExportLimitError",
+    "ImpairmentApportionment",
+    "DEFAULT_IMPAIRMENT_APPORTIONMENT",
 ]

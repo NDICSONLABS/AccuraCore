@@ -28,7 +28,26 @@ class ResultPresentation(StrEnum):
     COMPUTED_RESULT = "COMPUTED_RESULT"
 
 
+class ImpairmentApportionment(StrEnum):
+    """How impairments of assets in progress (2919/2939/2949) reach Bilan lines.
+
+    CODE_CATEGORY: the entity's six-digit code carries the impaired category,
+        mirroring the last digit of the gross en-cours account. 291930 impairs
+        2193 and feeds AE; 291980 impairs 2198 and feeds AF. An uncoded balance
+        is reported as unmapped rather than guessed.
+
+    PRO_RATA_GROSS: coded balances route exactly as above; any uncoded remainder
+        on the parent prefix is split across the receiving lines in proportion to
+        their gross en-cours closing balances. The split sums exactly to the
+        remainder, with the rounding residue assigned to the largest weight.
+    """
+
+    CODE_CATEGORY = "CODE_CATEGORY"
+    PRO_RATA_GROSS = "PRO_RATA_GROSS"
+
+
 DEFAULT_RESULT_PRESENTATION = ResultPresentation.MAPPED_ACCOUNTS
+DEFAULT_IMPAIRMENT_APPORTIONMENT = ImpairmentApportionment.CODE_CATEGORY
 
 
 @dataclass(frozen=True)
@@ -39,3 +58,4 @@ class EntityReportConfig:
     cash_account_prefixes: tuple[str, ...] = DEFAULT_CASH_ACCOUNT_PREFIXES
     treasury_balance_prefixes: tuple[str, ...] = DEFAULT_TREASURY_BALANCE_PREFIXES
     cash_flow_rules: tuple[CashFlowRule, ...] = field(default_factory=tuple)
+    impairment_apportionment: ImpairmentApportionment = DEFAULT_IMPAIRMENT_APPORTIONMENT

@@ -12,7 +12,14 @@ from accura.modules.reporting.application.ports import (
     LedgerSource,
     StatementDefinitionRepository,
 )
-from accura.modules.reporting.domain.configuration import ResultPresentation
+from accura.modules.reporting.domain.apportionment import (
+    apportioned_prefixes,
+    impairment_apportionments,
+)
+from accura.modules.reporting.domain.configuration import (
+    ImpairmentApportionment,
+    ResultPresentation,
+)
 from accura.modules.reporting.domain.errors import StatementDefinitionError
 from accura.modules.reporting.domain.reports import ZERO, AccountSums, validate_range
 from accura.modules.reporting.domain.statement_results import (
@@ -35,11 +42,7 @@ from accura.shared_kernel.clock import utc_now
 
 
 class ManageStatements:
-    """Computes a statement from an installed, versioned definition.
-
-    The engine is definition-driven. It does not hard-code SYCEBUNOL lines; the
-    standard definitions are installed separately and remain auditable.
-    """
+    """Computes a statement from an installed, versioned definition."""
 
     def __init__(
         self,
@@ -104,7 +107,16 @@ class ManageStatements:
             cr_amounts = self._evaluate(cr_definition, sums, StatementKind.COMPTE_RESULTAT, {})
             override["CH"] = cr_amounts.get("XE", ZERO)
 
-        amounts = self._evaluate(definition, sums, kind, override)
+        apportioned: dict[str, Decimal] = {}
+        absorbed: tuple[str, ...] = ()
+        if (
+            kind is StatementKind.BILAN
+            and config.impairment_apportionment is ImpairmentApportionment.PRO_RATA_GROSS
+        ):
+            apportioned = impairment_apportionments(sums)
+            absorbed = apportioned_prefixes()
+
+        amounts = self._evaluate(definition, sums, kind, override, apportioned=apportioned)
         lines = [
             StatementLineResult(
                 ref=line.ref,
@@ -126,7 +138,7 @@ class ManageStatements:
             result_presentation=config.result_presentation,
             lines=lines,
             controls=self._controls(kind, amounts),
-            unmapped_codes=self._unmapped(definition, sums, kind),
+            unmapped_codes=self._unmapped(definition, sums, kind, absorbed),
             generated_at=utc_now(),
         )
 
@@ -136,7 +148,10 @@ class ManageStatements:
         sums: Sequence[AccountSums],
         kind: StatementKind,
         override: dict[str, Decimal],
+        *,
+        apportioned: dict[str, Decimal] | None = None,
     ) -> dict[str, Decimal]:
+        extra = apportioned or {}
         by_ref = {line.ref: line for line in definition.lines}
         amounts: dict[str, Decimal] = {}
         visiting: set[str] = set()
@@ -155,6 +170,7 @@ class ManageStatements:
                     amount = override[ref]
                 elif line.kind is LineKind.DETAIL:
                     amount = self._detail_amount(line, sums, kind)
+                    amount += extra.get(ref, ZERO)
                 else:
                     formula = line.formula
                     if formula is None:
@@ -252,12 +268,16 @@ class ManageStatements:
         definition: StatementDefinition,
         sums: Sequence[AccountSums],
         kind: StatementKind,
+        absorbed: tuple[str, ...] = (),
     ) -> tuple[str, ...]:
         if kind is StatementKind.BILAN:
             relevant = {"ASSET", "LIABILITY", "EQUITY"}
         else:
             relevant = {"INCOME", "EXPENSE"}
         codes = tuple(
-            item.account.account_code for item in sums if item.account.account_type in relevant
+            item.account.account_code
+            for item in sums
+            if item.account.account_type in relevant
+            and not any(item.account.account_code.startswith(prefix) for prefix in absorbed)
         )
         return unmapped_codes(definition, codes)

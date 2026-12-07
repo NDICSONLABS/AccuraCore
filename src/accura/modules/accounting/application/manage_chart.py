@@ -142,3 +142,7 @@ class ManageChart:
 
     def tree(self, entity_id: str) -> Sequence[ChartAccount]:
         return self._repo.list_by_entity(entity_id)
+
+    def source_warnings(self) -> tuple[str, ...]:
+        """Defects detected in the supplied workbook, reported not repaired."""
+        return self._warnings

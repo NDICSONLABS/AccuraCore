@@ -190,6 +190,13 @@ def wire_services(config: Configurator) -> None:
         rec: SessionRecord | None = services.authenticate.session_for_token(token)
         return rec
 
+    from accura.modules.accounting.public import ManageChart, build_chart_use_case
+
+    def chart(request: Request) -> ManageChart:
+        session: Session = request.dbsession
+        return build_chart_use_case(session)
+
+    config.add_request_method(chart, "chart", reify=True)
     config.add_request_method(identity, "identity", reify=True)
     config.add_request_method(organization, "organization", reify=True)
     config.add_request_method(audit, "audit", reify=True)

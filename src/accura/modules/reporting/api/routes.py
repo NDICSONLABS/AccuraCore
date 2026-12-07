@@ -22,3 +22,4 @@ def includeme(config: Configurator) -> None:
     config.add_route("reporting.export.bilan", f"{base}/export/bilan")
     config.add_route("reporting.export.compte_resultat", f"{base}/export/compte-resultat")
     config.add_route("reporting.export.tableau_flux", f"{base}/export/tableau-flux")
+    config.add_route("reporting.impairment_configuration", f"{base}/impairment-configuration")

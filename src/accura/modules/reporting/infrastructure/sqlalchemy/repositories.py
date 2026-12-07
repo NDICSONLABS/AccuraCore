@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from accura.modules.reporting.domain.cash_flow import CashFlowMethod, CashFlowRule
 from accura.modules.reporting.domain.configuration import (
     EntityReportConfig,
+    ImpairmentApportionment,
     ResultPresentation,
 )
 from accura.modules.reporting.domain.statements import (
@@ -158,6 +159,7 @@ class SqlAlchemyEntityReportConfigRepository:
             }
             for rule in config.cash_flow_rules
         ]
+        m.impairment_apportionment = config.impairment_apportionment.value
         self._s.flush()
 
     def get(self, entity_id: str) -> EntityReportConfig | None:
@@ -178,4 +180,5 @@ class SqlAlchemyEntityReportConfigRepository:
                 )
                 for raw in m.cash_flow_rules
             ),
+            impairment_apportionment=ImpairmentApportionment(m.impairment_apportionment),
         )

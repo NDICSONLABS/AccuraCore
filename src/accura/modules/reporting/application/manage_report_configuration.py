@@ -10,6 +10,7 @@ from accura.modules.reporting.domain.cash_flow import (
 )
 from accura.modules.reporting.domain.configuration import (
     EntityReportConfig,
+    ImpairmentApportionment,
     ResultPresentation,
 )
 from accura.modules.reporting.domain.errors import ReportConfigurationError
@@ -74,5 +75,18 @@ class ManageReportConfiguration:
             treasury_balance_prefixes=treasury_balance_prefixes,
             cash_flow_rules=rules,
         )
+        self._configs.save(config)
+        return config
+
+    def set_impairment_apportionment(
+        self, entity_id: str, apportionment: ImpairmentApportionment | str
+    ) -> EntityReportConfig:
+        try:
+            parsed = ImpairmentApportionment(str(apportionment).strip().upper())
+        except ValueError as exc:
+            raise ReportConfigurationError(
+                "impairment_apportionment must be CODE_CATEGORY or PRO_RATA_GROSS."
+            ) from exc
+        config = dataclasses.replace(self.get(entity_id), impairment_apportionment=parsed)
         self._configs.save(config)
         return config

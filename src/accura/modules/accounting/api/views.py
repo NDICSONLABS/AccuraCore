@@ -7,7 +7,10 @@ from pyramid.request import Request
 from pyramid.view import view_config
 from sqlalchemy.orm import Session
 
-from accura.modules.accounting.public import AccountingUseCases
+from accura.modules.accounting.public import (
+    AccountingUseCases,
+    ManageChart,
+)
 from accura.modules.identity.public import Permission
 from accura.platform.idempotency import IdempotencyConflictError, IdempotencyGuard
 from accura.platform.security.helpers import (
@@ -16,6 +19,108 @@ from accura.platform.security.helpers import (
     require_csrf,
 )
 from accura.platform.web.requests import json_object
+from accura.shared_kernel.errors import ValidationError
+
+CHART_MAX_PAGE = 2000
+
+
+def _chart_account_body(account: object) -> dict[str, Any]:
+    from accura.modules.accounting.public import ChartAccount
+
+    assert isinstance(account, ChartAccount)
+    return {
+        "account_id": account.account_id,
+        "code": account.code,
+        "label_fr": account.label_fr,
+        "label_en": account.label_en,
+        "account_type": account.account_type,
+        "class_number": account.class_number,
+        "level": account.level,
+        "parent_code": account.parent_code,
+        "nature": account.nature,
+        "postable": account.postable,
+        "is_official": account.is_official,
+    }
+
+
+@view_config(route_name="accounting.chart.install", request_method="POST", renderer="json")
+def install_chart(request: Request) -> dict[str, Any]:
+    require_csrf(request)
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.ENTITY_MANAGE, entity_id)
+    chart: ManageChart = request.chart
+    data = json_object(request)
+    result = chart.install(
+        entity_id, create_default_leaves=bool(data.get("create_default_leaves", True))
+    )
+    return {
+        "official_created": result.official_created,
+        "default_leaves_created": result.default_leaves_created,
+        "skipped": result.skipped,
+        "warnings": list(result.warnings),
+    }
+
+
+@view_config(route_name="accounting.chart.tree", request_method="GET", renderer="json")
+def chart_tree(request: Request) -> dict[str, Any]:
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.ACCOUNTING_VIEW, entity_id)
+    chart: ManageChart = request.chart
+    rows = list(chart.tree(entity_id))
+
+    raw_class = request.params.get("class_number")
+    if raw_class:
+        try:
+            wanted = int(raw_class)
+        except ValueError as exc:
+            raise ValidationError("class_number must be an integer.") from exc
+        rows = [row for row in rows if row.class_number == wanted]
+    if request.params.get("postable_only") == "true":
+        rows = [row for row in rows if row.postable]
+
+    try:
+        limit = int(request.params.get("limit", "500"))
+        offset = int(request.params.get("offset", "0"))
+    except ValueError as exc:
+        raise ValidationError("limit and offset must be integers.") from exc
+    if limit < 1 or limit > CHART_MAX_PAGE:
+        raise ValidationError(f"limit must be between 1 and {CHART_MAX_PAGE}.")
+    if offset < 0:
+        raise ValidationError("offset must not be negative.")
+
+    return {
+        "total": len(rows),
+        "limit": limit,
+        "offset": offset,
+        "accounts": [_chart_account_body(row) for row in rows[offset : offset + limit]],
+    }
+
+
+@view_config(route_name="accounting.chart.extend", request_method="POST", renderer="json")
+def extend_chart(request: Request) -> dict[str, Any]:
+    require_csrf(request)
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.ACCOUNTING_CREATE, entity_id)
+    chart: ManageChart = request.chart
+    data = json_object(request)
+    label_en = data.get("label_en")
+    account = chart.extend(
+        entity_id,
+        str(data["parent_code"]),
+        str(data["code"]),
+        str(data["label_fr"]),
+        label_en if isinstance(label_en, str) else None,
+    )
+    return _chart_account_body(account)
+
+
+@view_config(route_name="accounting.chart.quality", request_method="GET", renderer="json")
+def chart_quality(request: Request) -> dict[str, Any]:
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.ACCOUNTING_VIEW, entity_id)
+    chart: ManageChart = request.chart
+    warnings = chart.source_warnings()
+    return {"warning_count": len(warnings), "warnings": list(warnings)}
 
 
 @view_config(route_name="accounting.accounts", request_method="POST", renderer="json")

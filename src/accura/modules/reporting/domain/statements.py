@@ -5,7 +5,7 @@ from enum import StrEnum
 
 from accura.modules.reporting.domain.errors import StatementDefinitionError
 
-SYCEBUNOL_VERSION = "SYCEBUNOL-2026-11"
+SYCEBUNOL_VERSION = "SYCEBUNOL-2026-11-r2"
 
 
 class StatementKind(StrEnum):

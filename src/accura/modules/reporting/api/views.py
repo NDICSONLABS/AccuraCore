@@ -14,7 +14,10 @@ from accura.modules.reporting.domain.cash_flow import (
     CashFlowRule,
     CashFlowStatement,
 )
-from accura.modules.reporting.domain.configuration import ResultPresentation
+from accura.modules.reporting.domain.configuration import (
+    ImpairmentApportionment,
+    ResultPresentation,
+)
 from accura.modules.reporting.domain.exports import ExportDocument
 from accura.modules.reporting.domain.reports import GeneralLedger, TrialBalance
 from accura.modules.reporting.domain.statement_results import FinancialStatement
@@ -525,3 +528,39 @@ def export_tableau_flux(request: Request) -> Response:
         current_user_id(request),
     )
     return _export_response(request, document)
+
+
+@view_config(
+    route_name="reporting.impairment_configuration",
+    request_method="GET",
+    renderer="json",
+)
+def get_impairment_configuration(request: Request) -> dict[str, Any]:
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.REPORTS_VIEW, entity_id)
+    services: ReportingUseCases = request.reporting
+    config = services.configuration.get(entity_id)
+    return {
+        "entity_id": config.entity_id,
+        "impairment_apportionment": config.impairment_apportionment.value,
+    }
+
+
+@view_config(
+    route_name="reporting.impairment_configuration",
+    request_method="POST",
+    renderer="json",
+)
+def set_impairment_configuration(request: Request) -> dict[str, Any]:
+    require_csrf(request)
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.ENTITY_MANAGE, entity_id)
+    services: ReportingUseCases = request.reporting
+    raw = json_object(request).get(
+        "impairment_apportionment", ImpairmentApportionment.CODE_CATEGORY.value
+    )
+    config = services.configuration.set_impairment_apportionment(entity_id, str(raw))
+    return {
+        "entity_id": config.entity_id,
+        "impairment_apportionment": config.impairment_apportionment.value,
+    }
