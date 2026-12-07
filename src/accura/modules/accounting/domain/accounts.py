@@ -21,3 +21,4 @@ class Account:
     name: str
     type: AccountType
     engine_account_id: int | None = None
+    postable: bool = True

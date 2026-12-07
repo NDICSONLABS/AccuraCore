@@ -42,18 +42,35 @@ class SqlAlchemyAccountRepository:
         m.name = account.name
         m.type = account.type.value
         m.engine_account_id = account.engine_account_id
+        m.postable = account.postable
         self._s.flush()
 
     def get(self, account_id: str) -> Account | None:
         m = self._s.get(AccountModel, account_id)
         if m is None:
             return None
-        return Account(m.id, m.entity_id, m.code, m.name, AccountType(m.type), m.engine_account_id)
+        return Account(
+            m.id,
+            m.entity_id,
+            m.code,
+            m.name,
+            AccountType(m.type),
+            m.engine_account_id,
+            postable=m.postable,
+        )
 
     def list_by_entity(self, entity_id: str) -> Sequence[Account]:
         stmt = sa.select(AccountModel).where(AccountModel.entity_id == entity_id)
         return [
-            Account(m.id, m.entity_id, m.code, m.name, AccountType(m.type), m.engine_account_id)
+            Account(
+                m.id,
+                m.entity_id,
+                m.code,
+                m.name,
+                AccountType(m.type),
+                m.engine_account_id,
+                postable=m.postable,
+            )
             for m in self._s.execute(stmt).scalars()
         ]
 

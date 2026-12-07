@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Protocol
 
 from sqlalchemy.orm import Session
@@ -69,7 +70,11 @@ def build_ledger_query_service(session: Session) -> LedgerQueryService:
     return LedgerQueryService(SqlAlchemyLedgerQueryRepository(session))
 
 
-def build_chart_use_case(session: Session) -> ManageChart:
-    """Official chart installation and entity extension."""
-    chart, warnings = load_official_chart()
+def build_chart_use_case(session: Session, path: Path | None = None) -> ManageChart:
+    """Official chart installation and entity extension.
+
+    `path` overrides the packaged workbook so tests can supply a synthetic chart.
+    Production callers omit it and get the committed official workbook.
+    """
+    chart, warnings = load_official_chart(path)
     return ManageChart(SqlAlchemyChartRepository(session), chart, warnings)

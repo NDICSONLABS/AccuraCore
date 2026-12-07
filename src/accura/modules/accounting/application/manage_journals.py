@@ -15,6 +15,7 @@ from accura.modules.accounting.application.ports import (
     PeriodRepository,
 )
 from accura.modules.accounting.domain.errors import (
+    AccountNotPostableError,
     JournalAlreadyReversedError,
     PeriodClosedError,
     PostedJournalImmutableError,
@@ -55,8 +56,14 @@ class ManageJournals:
             credit = Decimal(str(line.get("credit", 0)))
             if debit == 0 and credit == 0:
                 raise ValidationError("Journal lines must have a non-zero amount.")
-            if self._accounts.get(account_id) is None:
+            account = self._accounts.get(account_id)
+            if account is None:
                 raise ValidationError(f"Account {account_id} not found.")
+            if not account.postable:
+                raise AccountNotPostableError(
+                    f"Account {account.code} is a control account; "
+                    "post to one of its six-digit sub-accounts."
+                )
             parsed.append(JournalLine(account_id, debit, credit))
         return parsed
 
@@ -66,6 +73,21 @@ class ManageJournals:
             raise ValidationError("No period covers this date.")
         if period.status != PeriodStatus.OPEN:
             raise PeriodClosedError(f"Period {period.name} is {period.status}.")
+
+    def _assert_postable(self, journal: Journal) -> None:
+        """Re-check at posting time: an account may have become a control since draft.
+
+        Reversals are deliberately exempt — correcting a posted entry must remain
+        possible even if the account's postability changed afterwards.
+        """
+        for line in journal.lines:
+            account = self._accounts.get(line.account_id)
+            if account is None:
+                raise ValidationError(f"Account {line.account_id} not found.")
+            if not account.postable:
+                raise AccountNotPostableError(
+                    f"Account {account.code} is a control account and cannot be posted."
+                )
 
     def _engine_ids(self, session: Session, journal: Journal) -> dict[str, int]:
         currency_code = self._entities.get_currency_code(journal.entity_id)
@@ -115,6 +137,7 @@ class ManageJournals:
         if not journal.balanced():
             raise UnbalancedJournalError("Journal is unbalanced.")
         self._validate_period(journal.entity_id, journal.date)
+        self._assert_postable(journal)
 
         engine_ref = self._gateway.post_journal(
             session,
