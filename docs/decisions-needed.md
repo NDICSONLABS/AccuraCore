@@ -148,3 +148,31 @@ Section 6 lists DI as `Soldes créditeurs: 42, 43, 44, 45, 47 (sauf 479),
 499 (sauf 4998), 599`. Account 599 is a trésorerie dépréciation, which sits oddly
 on a liability line. It is mapped as printed. If the Bilan fails to balance and
 the difference equals the 599 balance, revisit this entry first.
+
+## D-11 — Document numbering: RESOLVED
+
+Allocation point: at POSTING, inside the posting transaction. A rolled-back
+posting consumes no number, so abandoned drafts and failed postings cannot
+create gaps.
+
+Scope: entity + document type + numbering year. The numbering year is the
+calendar year of the document date (issue_date / receipt_date / payment_date).
+Fiscal-calendar alignment is a follow-up: it needs the entity fiscal-year API,
+which has not been read.
+
+Format: {PREFIX}-{YYYY}-{NNNNNN}, e.g. INV-2026-000001. Six digits, 999999.
+
+Storage: a new `official_number` column, separate from the caller-supplied
+`number`. Both are retained. `number` keeps its existing uniqueness constraint;
+`official_number` gets its own per-entity unique constraint (NULLs permitted,
+so existing rows are unaffected).
+
+Default: OFF. An entity with no `document_numbering` row gets no official
+number and behaviour is byte-identical to today.
+
+Caller-supplied numbers remain accepted, which preserves import and migration
+paths.
+
+Concurrency: a single INSERT ... ON CONFLICT DO UPDATE ... RETURNING holds the
+counter row lock until commit, so simultaneous postings serialise and receive
+contiguous distinct numbers.

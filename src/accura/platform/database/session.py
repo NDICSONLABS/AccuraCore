@@ -46,14 +46,24 @@ def check_database_ready(engine: Engine) -> bool:
 
 @contextmanager
 def session_scope(factory: sessionmaker[Session]) -> Iterator[Session]:
-    """Unit-of-work for CLI commands and background jobs (non-request)."""
+    """Unit-of-work for CLI commands and background jobs (non-request).
+
+    Owns an explicit transaction manager instead of joining the thread-local
+    global one. The global manager is shared process-wide, so a resource left
+    joined by an earlier unit of work would be voted on here and could raise
+    ResourceClosedError from a transaction this caller never opened.
+
+    Request-scoped sessions are unaffected: they register with pyramid_tm's
+    manager in composition.services._dbsession.
+    """
     session = factory()
-    register(session)
+    manager = transaction.TransactionManager()
+    register(session, transaction_manager=manager)
     try:
         yield session
-        transaction.commit()
+        manager.commit()
     except Exception:
-        transaction.abort()
+        manager.abort()
         raise
     finally:
         session.close()

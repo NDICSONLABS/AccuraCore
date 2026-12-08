@@ -29,6 +29,7 @@ from accura.modules.sales.domain.receipts import (
     ReceiptAllocation,
     ReceiptStatus,
 )
+from accura.platform.numbering import DocumentNumbering, assign_official_number
 from accura.platform.outbox import Outbox
 from accura.shared_kernel.errors import ValidationError
 from accura.shared_kernel.ids import generate_uuid
@@ -48,6 +49,8 @@ class ManageReceipts:
         ledger: LedgerPosting,
         audit: AuditSink,
         outbox: Outbox,
+        *,
+        numbering: DocumentNumbering | None = None,
     ) -> None:
         self._receipts = receipts
         self._allocations = allocations
@@ -60,6 +63,7 @@ class ManageReceipts:
         self._ledger = ledger
         self._audit = audit
         self._outbox = outbox
+        self._numbering = numbering
 
     def create_draft(
         self,
@@ -170,10 +174,18 @@ class ManageReceipts:
         else:
             # D-13 default: the whole receipt credits AR; allocations are sub-ledger.
             lines.append((config.receivable_account_id, Decimal("0"), receipt.amount))
+        receipt.official_number = assign_official_number(
+            self._numbering,
+            entity_id,
+            "receipt",
+            receipt.receipt_date,
+            receipt.official_number,
+        )
+        reference = receipt.official_number or receipt.number
         journal_id, engine_reference = self._ledger.post(
             session,
             entity_id,
-            receipt.number,
+            reference,
             receipt.receipt_date,
             f"Receipt {receipt.number}",
             lines,
@@ -191,6 +203,7 @@ class ManageReceipts:
             receipt.id,
             {
                 "number": receipt.number,
+                "official_number": receipt.official_number,
                 "journal_id": journal_id,
                 "engine_reference": engine_reference,
                 "allocated": str(allocated),

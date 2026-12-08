@@ -123,6 +123,7 @@ class SqlAlchemyBillRepository:
             approved_at=m.approved_at,
             journal_id=m.journal_id,
             engine_reference=m.engine_reference,
+            official_number=m.official_number,
         )
 
     def save(self, bill: Bill) -> None:
@@ -143,6 +144,7 @@ class SqlAlchemyBillRepository:
         m.expense_account_id = bill.expense_account_id
         m.journal_id = bill.journal_id
         m.engine_reference = bill.engine_reference
+        m.official_number = bill.official_number
         current = sorted((line.description, line.amount) for line in m.lines)
         incoming = sorted((line.description, line.amount) for line in bill.lines)
         if current != incoming:
@@ -207,6 +209,7 @@ class SqlAlchemyDebitNoteRepository:
             journal_id=m.journal_id,
             engine_reference=m.engine_reference,
             reversal_journal_id=m.reversal_journal_id,
+            official_number=m.official_number,
         )
 
     def save(self, debit_note: DebitNote) -> None:
@@ -228,6 +231,7 @@ class SqlAlchemyDebitNoteRepository:
         m.journal_id = debit_note.journal_id
         m.engine_reference = debit_note.engine_reference
         m.reversal_journal_id = debit_note.reversal_journal_id
+        m.official_number = debit_note.official_number
         current = sorted((line.description, line.amount) for line in m.lines)
         incoming = sorted((line.description, line.amount) for line in debit_note.lines)
         if current != incoming:
@@ -312,6 +316,7 @@ class SqlAlchemyPaymentRepository:
             journal_id=m.journal_id,
             engine_reference=m.engine_reference,
             reversal_journal_id=m.reversal_journal_id,
+            official_number=m.official_number,
         )
 
     def save(self, payment: Payment) -> None:
@@ -335,6 +340,7 @@ class SqlAlchemyPaymentRepository:
         m.journal_id = payment.journal_id
         m.engine_reference = payment.engine_reference
         m.reversal_journal_id = payment.reversal_journal_id
+        m.official_number = payment.official_number
         self._flush_guarded()
 
     def get(self, entity_id: str, payment_id: str) -> Payment | None:

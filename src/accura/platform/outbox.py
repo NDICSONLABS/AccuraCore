@@ -44,22 +44,34 @@ class Outbox:
 
 
 def consume_outbox(session: Session, handlers: dict[str, Any] | None = None) -> int:
-    """Idempotent poller: each message is published at most once (skip_locked)."""
+    """Idempotent poller: a message is marked published only after its handler runs.
+
+    Only topics with a registered handler are claimed. Unhandled topics stay
+    pending so a later consumer can deliver them — marking them published would
+    silently discard financial events.
+
+    If a handler raises, the exception propagates and the surrounding transaction
+    rolls back, leaving the message pending for redelivery. Handlers must therefore
+    be idempotent: delivery is at-least-once, not exactly-once.
+    """
     registry = handlers or {}
+    if not registry:
+        return 0
     rows = session.execute(
         sa.select(OutboxMessageModel)
-        .where(OutboxMessageModel.published_at.is_(None))
-        .order_by(OutboxMessageModel.created_at)
+        .where(
+            OutboxMessageModel.published_at.is_(None),
+            OutboxMessageModel.topic.in_(tuple(registry)),
+        )
+        .order_by(OutboxMessageModel.created_at, OutboxMessageModel.id)
         .with_for_update(skip_locked=True)
     ).scalars()
     count = 0
     for message in rows:
-        handler = registry.get(message.topic)
-        if handler is not None:
-            handler(message.payload)
-        else:
-            logger.info("Outbox message without handler: %s", message.topic)
+        registry[message.topic](message.payload)
         message.published_at = utc_now()
         count += 1
     session.flush()
+    if count:
+        logger.debug("Outbox published %d message(s)", count)
     return count

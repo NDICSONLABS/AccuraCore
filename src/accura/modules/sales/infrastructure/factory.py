@@ -24,6 +24,7 @@ from accura.modules.sales.infrastructure.sqlalchemy.repositories import (
     SqlAlchemyReceiptAllocationRepository,
     SqlAlchemyReceiptRepository,
 )
+from accura.platform.numbering import DocumentNumbering
 from accura.platform.outbox import Outbox
 from accura.shared_kernel.errors import ValidationError
 
@@ -83,11 +84,20 @@ def build_sales_use_cases(
     receipts = SqlAlchemyReceiptRepository(session)
     allocations = SqlAlchemyReceiptAllocationRepository(session)
     ledger = AccountingLedgerGateway(posting)
+    numbering = DocumentNumbering(session)
     return SalesUseCases(
         customers=ManageCustomers(customers),
         posting_config=ManagePostingConfig(configs, accounts),
         invoices=ManageInvoices(
-            invoices, customers, configs, accounts, settings, ledger, audit, outbox
+            invoices,
+            customers,
+            configs,
+            accounts,
+            settings,
+            ledger,
+            audit,
+            outbox,
+            numbering=numbering,
         ),
         credit_notes=ManageCreditNotes(
             credit_notes,
@@ -100,6 +110,7 @@ def build_sales_use_cases(
             ledger,
             audit,
             outbox,
+            numbering=numbering,
         ),
         receipts=ManageReceipts(
             receipts,
@@ -113,5 +124,6 @@ def build_sales_use_cases(
             ledger,
             audit,
             outbox,
+            numbering=numbering,
         ),
     )

@@ -28,6 +28,7 @@ from accura.modules.purchasing.domain.errors import (
     PurchasingPostingConfigMissingError,
     PurchasingSeparationOfDutiesError,
 )
+from accura.platform.numbering import DocumentNumbering, assign_official_number
 from accura.platform.outbox import Outbox
 from accura.shared_kernel.clock import utc_now
 from accura.shared_kernel.errors import ValidationError
@@ -47,6 +48,8 @@ class ManageBills:
         ledger: LedgerPosting,
         audit: AuditSink,
         outbox: Outbox,
+        *,
+        numbering: DocumentNumbering | None = None,
     ) -> None:
         self._bills = bills
         self._suppliers = suppliers
@@ -56,6 +59,7 @@ class ManageBills:
         self._ledger = ledger
         self._audit = audit
         self._outbox = outbox
+        self._numbering = numbering
 
     def create_draft(
         self,
@@ -147,12 +151,20 @@ class ManageBills:
             raise PurchasingPostingConfigMissingError(
                 "Configure the payable account before posting bills."
             )
+        bill.official_number = assign_official_number(
+            self._numbering,
+            entity_id,
+            "bill",
+            bill.issue_date,
+            bill.official_number,
+        )
+        reference = bill.official_number or bill.number
         total = bill.total()
         # Bill increases the liability: Dr expense, Cr accounts payable.
         journal_id, engine_reference = self._ledger.post(
             session,
             entity_id,
-            bill.number,
+            reference,
             bill.issue_date,
             f"Purchase bill {bill.number}",
             [
@@ -171,7 +183,12 @@ class ManageBills:
             "bill.posted",
             "bill",
             bill.id,
-            {"number": bill.number, "journal_id": journal_id, "engine_reference": engine_reference},
+            {
+                "number": bill.number,
+                "official_number": bill.official_number,
+                "journal_id": journal_id,
+                "engine_reference": engine_reference,
+            },
         )
         self._outbox.emit(
             "bill.posted",

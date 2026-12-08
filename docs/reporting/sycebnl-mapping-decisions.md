@@ -76,3 +76,44 @@ Unclassified movements must be surfaced and must be zero before the TFT is final
 
 `73 (+/-)`, `87 (+/-)`, `6031`, `6032`–`6035` are taken as NET balances, not forced
 debit or credit. Charges present as negatives per the `-601` convention on p.345.
+
+## R-5 — RESOLVED (supersedes the earlier advances-impairment routing)
+
+The earlier R-5 entry routed 2919/2939/2949 to AG/AN on the premise that the xx9
+series impairs advances. The official chart (export_sycebnl.xlsx, classe 2)
+disproves that premise:
+
+  2919  Dépréciations des immobilisations incorporelles EN COURS
+  2939  Dépréciations des bâtiments et installations EN COURS
+  2949  Dépréciations de matériel EN COURS
+  2951  Dépréciations des avances et acomptes / immo. incorporelles
+  2952  Dépréciations des avances et acomptes / immo. corporelles
+
+2951/2952 are the advances impairments and remain on AG/AN as Section 6 prints.
+2919/2939/2949 impair in-progress assets and route by the category digit of the
+gross en-cours account, carried in the entity's six-digit code.
+
+DEFINITION VERSION: SYCEBUNOL-2026-11-r2 (the mapping changed, so the version
+changed; install is version-keyed and will not overwrite r1).
+
+CONFIGURABLE, per entity, `impairment_apportionment`:
+
+  CODE_CATEGORY (default) — 29193x -> AE, 29198x -> AF;
+    29391/2/3/6x -> AJ, 29394/5/8x -> AK;
+    29491/2/3/4/6/7/8x -> AL, 29495x -> AM.
+    An uncoded balance is reported in unmapped_codes and the BZ == DZ control
+    fails. Surfaced, never guessed.
+
+  PRO_RATA_GROSS — coded balances route identically; any uncoded remainder on
+    the parent prefix is split across the receiving lines by their gross
+    en-cours closing balances. Shares sum exactly to the remainder; the rounding
+    residue goes to the largest weight.
+
+VERIFIED: 12 integration tests across all three prefixes and both modes, plus
+unit tests on the split invariant. Pro-rata on the same ledger reproduces the
+coded result exactly (60/40, 70/30, 80/20).
+
+REVIEW NOTE: the guide's Application 8 note 1 uses the six-digit suffix as a
+bailleur/sous-projet identifier (245125, 625225). CODE_CATEGORY additionally
+requires the fifth digit to carry the impaired category. Entities using donor
+suffixes without a category digit should select PRO_RATA_GROSS.

@@ -28,6 +28,7 @@ from accura.modules.sales.domain.invoices import (
     validate_dates,
     validate_lines,
 )
+from accura.platform.numbering import DocumentNumbering, assign_official_number
 from accura.platform.outbox import Outbox
 from accura.shared_kernel.clock import utc_now
 from accura.shared_kernel.errors import ValidationError
@@ -45,6 +46,8 @@ class ManageInvoices:
         ledger: LedgerPosting,
         audit: AuditSink,
         outbox: Outbox,
+        *,
+        numbering: DocumentNumbering | None = None,
     ) -> None:
         self._invoices = invoices
         self._customers = customers
@@ -54,6 +57,7 @@ class ManageInvoices:
         self._ledger = ledger
         self._audit = audit
         self._outbox = outbox
+        self._numbering = numbering
 
     def create_draft(
         self,
@@ -139,6 +143,51 @@ class ManageInvoices:
         )
         return invoice
 
+    # def post(
+    #     self, session: Session, entity_id: str, invoice_id: str, actor_user_id: str
+    # ) -> Invoice:
+    #     invoice = self._load(entity_id, invoice_id)
+    #     if invoice.status is not InvoiceStatus.APPROVED:
+    #         raise InvoiceStateError("Only approved invoices can be posted.")
+    #     config = self._configs.get(entity_id)
+    #     if config is None:
+    #         raise PostingConfigMissingError(
+    #             "Configure the receivable account before posting invoices."
+    #         )
+    #     total = invoice.total()
+    #     journal_id, engine_reference = self._ledger.post(
+    #         session,
+    #         entity_id,
+    #         invoice.number,
+    #         invoice.issue_date,
+    #         f"Sales invoice {invoice.number}",
+    #         [
+    #             (config.receivable_account_id, total, Decimal("0")),
+    #             (invoice.revenue_account_id, Decimal("0"), total),
+    #         ],
+    #         actor_user_id,
+    #     )
+    #     invoice.status = InvoiceStatus.POSTED
+    #     invoice.journal_id = journal_id
+    #     invoice.engine_reference = engine_reference
+    #     self._invoices.save(invoice)
+    #     self._audit.record(
+    #         entity_id,
+    #         actor_user_id,
+    #         "invoice.posted",
+    #         "invoice",
+    #         invoice.id,
+    #         {
+    #             "number": invoice.number,
+    #             "journal_id": journal_id,
+    #             "engine_reference": engine_reference,
+    #         },
+    #     )
+    #     self._outbox.emit(
+    #         "invoice.posted",
+    #         {"invoice_id": invoice.id, "entity_id": entity_id, "journal_id": journal_id},
+    #     )
+    #     return invoice
     def post(
         self, session: Session, entity_id: str, invoice_id: str, actor_user_id: str
     ) -> Invoice:
@@ -150,11 +199,19 @@ class ManageInvoices:
             raise PostingConfigMissingError(
                 "Configure the receivable account before posting invoices."
             )
+        invoice.official_number = assign_official_number(
+            self._numbering,
+            entity_id,
+            "invoice",
+            invoice.issue_date,
+            invoice.official_number,
+        )
+        reference = invoice.official_number or invoice.number
         total = invoice.total()
         journal_id, engine_reference = self._ledger.post(
             session,
             entity_id,
-            invoice.number,
+            reference,
             invoice.issue_date,
             f"Sales invoice {invoice.number}",
             [
@@ -175,6 +232,7 @@ class ManageInvoices:
             invoice.id,
             {
                 "number": invoice.number,
+                "official_number": invoice.official_number,
                 "journal_id": journal_id,
                 "engine_reference": engine_reference,
             },

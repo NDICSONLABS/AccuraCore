@@ -29,6 +29,7 @@ from accura.modules.purchasing.domain.errors import (
     PurchasingPostingConfigMissingError,
     PurchasingSeparationOfDutiesError,
 )
+from accura.platform.numbering import DocumentNumbering, assign_official_number
 from accura.platform.outbox import Outbox
 from accura.shared_kernel.clock import utc_now
 from accura.shared_kernel.errors import ValidationError
@@ -47,6 +48,8 @@ class ManageDebitNotes:
         ledger: LedgerPosting,
         audit: AuditSink,
         outbox: Outbox,
+        *,
+        numbering: DocumentNumbering | None = None,
     ) -> None:
         self._debit_notes = debit_notes
         self._suppliers = suppliers
@@ -57,6 +60,7 @@ class ManageDebitNotes:
         self._ledger = ledger
         self._audit = audit
         self._outbox = outbox
+        self._numbering = numbering
 
     def create_draft(
         self,
@@ -168,11 +172,19 @@ class ManageDebitNotes:
                 raise DebitLimitExceededError(
                     f"Debit {total} exceeds bill outstanding {outstanding}."
                 )
+        note.official_number = assign_official_number(
+            self._numbering,
+            entity_id,
+            "debit_note",
+            note.issue_date,
+            note.official_number,
+        )
+        reference = note.official_number or note.number
         # Debit note reduces the liability: Dr accounts payable, Cr returns.
         journal_id, engine_reference = self._ledger.post(
             session,
             entity_id,
-            note.number,
+            reference,
             note.issue_date,
             f"Debit note {note.number}",
             [
@@ -191,7 +203,12 @@ class ManageDebitNotes:
             "debit_note.posted",
             "debit_note",
             note.id,
-            {"number": note.number, "journal_id": journal_id, "engine_reference": engine_reference},
+            {
+                "number": note.number,
+                "official_number": note.official_number,
+                "journal_id": journal_id,
+                "engine_reference": engine_reference,
+            },
         )
         self._outbox.emit(
             "debit_note.posted",

@@ -50,6 +50,7 @@ class Payment:
     journal_id: str | None = None
     engine_reference: str | None = None
     reversal_journal_id: str | None = None
+    official_number: str | None = None
 
     def __post_init__(self) -> None:
         if not self.amount.is_finite() or self.amount <= 0:

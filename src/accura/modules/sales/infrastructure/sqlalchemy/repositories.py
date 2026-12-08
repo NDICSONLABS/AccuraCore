@@ -119,6 +119,7 @@ class SqlAlchemyInvoiceRepository:
             approved_at=m.approved_at,
             journal_id=m.journal_id,
             engine_reference=m.engine_reference,
+            official_number=m.official_number,
         )
 
     def save(self, invoice: Invoice) -> None:
@@ -139,6 +140,7 @@ class SqlAlchemyInvoiceRepository:
         m.revenue_account_id = invoice.revenue_account_id
         m.journal_id = invoice.journal_id
         m.engine_reference = invoice.engine_reference
+        m.official_number = invoice.official_number
         current = sorted((line.description, line.amount) for line in m.lines)
         incoming = sorted((line.description, line.amount) for line in invoice.lines)
         if current != incoming:
@@ -254,6 +256,7 @@ class SqlAlchemyCreditNoteRepository:
             journal_id=m.journal_id,
             engine_reference=m.engine_reference,
             reversal_journal_id=m.reversal_journal_id,
+            official_number=m.official_number,
         )
 
     def save(self, credit_note: CreditNote) -> None:
@@ -275,6 +278,7 @@ class SqlAlchemyCreditNoteRepository:
         m.journal_id = credit_note.journal_id
         m.engine_reference = credit_note.engine_reference
         m.reversal_journal_id = credit_note.reversal_journal_id
+        m.official_number = credit_note.official_number
         current = sorted((line.description, line.amount) for line in m.lines)
         incoming = sorted((line.description, line.amount) for line in credit_note.lines)
         if current != incoming:
@@ -359,6 +363,7 @@ class SqlAlchemyReceiptRepository:
             journal_id=m.journal_id,
             engine_reference=m.engine_reference,
             reversal_journal_id=m.reversal_journal_id,
+            official_number=m.official_number,
         )
 
     def save(self, receipt: Receipt) -> None:
@@ -380,6 +385,7 @@ class SqlAlchemyReceiptRepository:
         m.journal_id = receipt.journal_id
         m.engine_reference = receipt.engine_reference
         m.reversal_journal_id = receipt.reversal_journal_id
+        m.official_number = receipt.official_number
         try:
             self._s.flush()
         except IntegrityError as exc:

@@ -31,6 +31,7 @@ from accura.modules.sales.domain.errors import (
     PostingConfigMissingError,
     SeparationOfDutiesError,
 )
+from accura.platform.numbering import DocumentNumbering, assign_official_number
 from accura.platform.outbox import Outbox
 from accura.shared_kernel.clock import utc_now
 from accura.shared_kernel.errors import ValidationError
@@ -50,6 +51,8 @@ class ManageCreditNotes:
         ledger: LedgerPosting,
         audit: AuditSink,
         outbox: Outbox,
+        *,
+        numbering: DocumentNumbering | None = None,
     ) -> None:
         self._credit_notes = credit_notes
         self._customers = customers
@@ -61,6 +64,7 @@ class ManageCreditNotes:
         self._ledger = ledger
         self._audit = audit
         self._outbox = outbox
+        self._numbering = numbering
 
     def create_draft(
         self,
@@ -175,11 +179,19 @@ class ManageCreditNotes:
                 raise CreditLimitExceededError(
                     f"Credit {total} exceeds invoice outstanding {outstanding}."
                 )
+        credit_note.official_number = assign_official_number(
+            self._numbering,
+            entity_id,
+            "credit_note",
+            credit_note.issue_date,
+            credit_note.official_number,
+        )
+        reference = credit_note.official_number or credit_note.number
         # Credit note reduces the receivable: Dr returns, Cr accounts receivable.
         journal_id, engine_reference = self._ledger.post(
             session,
             entity_id,
-            credit_note.number,
+            reference,
             credit_note.issue_date,
             f"Credit note {credit_note.number}",
             [
@@ -200,13 +212,18 @@ class ManageCreditNotes:
             credit_note.id,
             {
                 "number": credit_note.number,
+                "official_number": credit_note.official_number,
                 "journal_id": journal_id,
                 "engine_reference": engine_reference,
             },
         )
         self._outbox.emit(
             "credit_note.posted",
-            {"credit_note_id": credit_note.id, "entity_id": entity_id, "journal_id": journal_id},
+            {
+                "credit_note_id": credit_note.id,
+                "entity_id": entity_id,
+                "journal_id": journal_id,
+            },
         )
         return credit_note
 

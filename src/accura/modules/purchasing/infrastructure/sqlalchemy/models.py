@@ -32,7 +32,10 @@ class PurchasingPostingConfigModel(TimestampMixin, Base):
 
 class BillModel(TimestampMixin, Base):
     __tablename__ = "bills"
-    __table_args__ = (UniqueConstraint("entity_id", "number"),)
+    __table_args__ = (
+        UniqueConstraint("entity_id", "number"),
+        UniqueConstraint("entity_id", "official_number", name="uq_bills_entity_official_number"),
+    )
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     entity_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
     supplier_id: Mapped[str] = mapped_column(String(36), nullable=False)
@@ -47,25 +50,20 @@ class BillModel(TimestampMixin, Base):
     expense_account_id: Mapped[str] = mapped_column(String(36), nullable=False)
     journal_id: Mapped[str | None] = mapped_column(String(36))
     engine_reference: Mapped[str | None] = mapped_column(String(64))
+    official_number: Mapped[str | None] = mapped_column(String(64))
     lines: Mapped[list[BillLineModel]] = relationship(
         back_populates="bill", cascade="all, delete-orphan"
     )
 
 
-class BillLineModel(Base):
-    __tablename__ = "bill_lines"
-    id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    bill_id: Mapped[str] = mapped_column(
-        String(36), sa.ForeignKey("bills.id"), nullable=False, index=True
-    )
-    description: Mapped[str] = mapped_column(String(500), nullable=False)
-    amount: Mapped[Decimal] = mapped_column(Numeric(13, 4), nullable=False)
-    bill: Mapped[BillModel] = relationship(back_populates="lines")
-
-
 class DebitNoteModel(TimestampMixin, Base):
     __tablename__ = "debit_notes"
-    __table_args__ = (UniqueConstraint("entity_id", "number"),)
+    __table_args__ = (
+        UniqueConstraint("entity_id", "number"),
+        UniqueConstraint(
+            "entity_id", "official_number", name="uq_debit_notes_entity_official_number"
+        ),
+    )
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     entity_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
     supplier_id: Mapped[str] = mapped_column(String(36), nullable=False)
@@ -80,26 +78,19 @@ class DebitNoteModel(TimestampMixin, Base):
     returns_account_id: Mapped[str] = mapped_column(String(36), nullable=False)
     journal_id: Mapped[str | None] = mapped_column(String(36))
     engine_reference: Mapped[str | None] = mapped_column(String(64))
+    official_number: Mapped[str | None] = mapped_column(String(64))
     reversal_journal_id: Mapped[str | None] = mapped_column(String(36))
     lines: Mapped[list[DebitNoteLineModel]] = relationship(
         back_populates="debit_note", cascade="all, delete-orphan"
     )
 
 
-class DebitNoteLineModel(Base):
-    __tablename__ = "debit_note_lines"
-    id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    debit_note_id: Mapped[str] = mapped_column(
-        String(36), sa.ForeignKey("debit_notes.id"), nullable=False, index=True
-    )
-    description: Mapped[str] = mapped_column(String(500), nullable=False)
-    amount: Mapped[Decimal] = mapped_column(Numeric(13, 4), nullable=False)
-    debit_note: Mapped[DebitNoteModel] = relationship(back_populates="lines")
-
-
 class PaymentModel(TimestampMixin, Base):
     __tablename__ = "payments"
-    __table_args__ = (UniqueConstraint("entity_id", "number"),)
+    __table_args__ = (
+        UniqueConstraint("entity_id", "number"),
+        UniqueConstraint("entity_id", "official_number", name="uq_payments_entity_official_number"),
+    )
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     entity_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
     supplier_id: Mapped[str] = mapped_column(String(36), nullable=False)
@@ -116,10 +107,81 @@ class PaymentModel(TimestampMixin, Base):
     prepayments_account_id: Mapped[str | None] = mapped_column(String(36))
     journal_id: Mapped[str | None] = mapped_column(String(36))
     engine_reference: Mapped[str | None] = mapped_column(String(64))
+    official_number: Mapped[str | None] = mapped_column(String(64))
     allocations: Mapped[list[PaymentAllocationModel]] = relationship(
         back_populates="payment", cascade="all, delete-orphan"
     )
     reversal_journal_id: Mapped[str | None] = mapped_column(String(36))
+
+
+class BillLineModel(Base):
+    __tablename__ = "bill_lines"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    bill_id: Mapped[str] = mapped_column(
+        String(36), sa.ForeignKey("bills.id"), nullable=False, index=True
+    )
+    description: Mapped[str] = mapped_column(String(500), nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Numeric(13, 4), nullable=False)
+    bill: Mapped[BillModel] = relationship(back_populates="lines")
+
+
+# class DebitNoteModel(TimestampMixin, Base):
+#     __tablename__ = "debit_notes"
+#     __table_args__ = (UniqueConstraint("entity_id", "number"),)
+#     id: Mapped[str] = mapped_column(String(36), primary_key=True)
+#     entity_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+#     supplier_id: Mapped[str] = mapped_column(String(36), nullable=False)
+#     bill_id: Mapped[str | None] = mapped_column(String(36), index=True)
+#     number: Mapped[str] = mapped_column(String(64), nullable=False)
+#     issue_date: Mapped[date] = mapped_column(Date, nullable=False)
+#     currency_code: Mapped[str] = mapped_column(String(3), nullable=False)
+#     status: Mapped[str] = mapped_column(String(24), nullable=False)
+#     creator_user_id: Mapped[str] = mapped_column(String(36), nullable=False)
+#     approved_by_user_id: Mapped[str | None] = mapped_column(String(36))
+#     approved_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+#     returns_account_id: Mapped[str] = mapped_column(String(36), nullable=False)
+#     journal_id: Mapped[str | None] = mapped_column(String(36))
+#     engine_reference: Mapped[str | None] = mapped_column(String(64))
+#     reversal_journal_id: Mapped[str | None] = mapped_column(String(36))
+#     lines: Mapped[list[DebitNoteLineModel]] = relationship(
+#         back_populates="debit_note", cascade="all, delete-orphan"
+#     )
+
+
+class DebitNoteLineModel(Base):
+    __tablename__ = "debit_note_lines"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    debit_note_id: Mapped[str] = mapped_column(
+        String(36), sa.ForeignKey("debit_notes.id"), nullable=False, index=True
+    )
+    description: Mapped[str] = mapped_column(String(500), nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Numeric(13, 4), nullable=False)
+    debit_note: Mapped[DebitNoteModel] = relationship(back_populates="lines")
+
+
+# class PaymentModel(TimestampMixin, Base):
+#     __tablename__ = "payments"
+#     __table_args__ = (UniqueConstraint("entity_id", "number"),)
+#     id: Mapped[str] = mapped_column(String(36), primary_key=True)
+#     entity_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+#     supplier_id: Mapped[str] = mapped_column(String(36), nullable=False)
+#     number: Mapped[str] = mapped_column(String(64), nullable=False)
+#     payment_date: Mapped[date] = mapped_column(Date, nullable=False)
+#     currency_code: Mapped[str] = mapped_column(String(3), nullable=False)
+#     amount: Mapped[Decimal] = mapped_column(Numeric(13, 4), nullable=False)
+#     reference: Mapped[str | None] = mapped_column(String(255))
+#     status: Mapped[str] = mapped_column(String(24), nullable=False)
+#     creator_user_id: Mapped[str] = mapped_column(String(36), nullable=False)
+#     approved_by_user_id: Mapped[str | None] = mapped_column(String(36))
+#     approved_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+#     cash_account_id: Mapped[str] = mapped_column(String(36), nullable=False)
+#     prepayments_account_id: Mapped[str | None] = mapped_column(String(36))
+#     journal_id: Mapped[str | None] = mapped_column(String(36))
+#     engine_reference: Mapped[str | None] = mapped_column(String(64))
+#     allocations: Mapped[list[PaymentAllocationModel]] = relationship(
+#         back_populates="payment", cascade="all, delete-orphan"
+#     )
+#     reversal_journal_id: Mapped[str | None] = mapped_column(String(36))
 
 
 class PaymentAllocationModel(Base):

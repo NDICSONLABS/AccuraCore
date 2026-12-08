@@ -30,6 +30,7 @@ from accura.modules.purchasing.domain.payments import (
     PaymentAllocation,
     PaymentStatus,
 )
+from accura.platform.numbering import DocumentNumbering, assign_official_number
 from accura.platform.outbox import Outbox
 from accura.shared_kernel.clock import utc_now
 from accura.shared_kernel.errors import ValidationError
@@ -56,6 +57,8 @@ class ManagePayments:
         ledger: LedgerPosting,
         audit: AuditSink,
         outbox: Outbox,
+        *,
+        numbering: DocumentNumbering | None = None,
     ) -> None:
         self._payments = payments
         self._allocations = allocations
@@ -68,6 +71,7 @@ class ManagePayments:
         self._ledger = ledger
         self._audit = audit
         self._outbox = outbox
+        self._numbering = numbering
 
     def create_draft(
         self,
@@ -219,10 +223,18 @@ class ManagePayments:
         else:
             lines.append((config.payable_account_id, payment.amount, Decimal("0")))
         lines.append((payment.cash_account_id, Decimal("0"), payment.amount))
+        payment.official_number = assign_official_number(
+            self._numbering,
+            entity_id,
+            "payment",
+            payment.payment_date,
+            payment.official_number,
+        )
+        reference = payment.official_number or payment.number
         journal_id, engine_reference = self._ledger.post(
             session,
             entity_id,
-            payment.number,
+            reference,
             payment.payment_date,
             f"Supplier payment {payment.number}",
             lines,
@@ -240,6 +252,7 @@ class ManagePayments:
             payment.id,
             {
                 "number": payment.number,
+                "official_number": payment.official_number,
                 "journal_id": journal_id,
                 "engine_reference": engine_reference,
                 "allocated": str(allocated),

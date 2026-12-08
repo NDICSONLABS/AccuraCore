@@ -48,6 +48,7 @@ class Invoice:
     approved_at: datetime | None = None
     journal_id: str | None = None
     engine_reference: str | None = None
+    official_number: str | None = None
 
     def total(self) -> Decimal:
         return sum((line.amount for line in self.lines), Decimal("0"))

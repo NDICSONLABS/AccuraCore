@@ -29,6 +29,7 @@ from accura.modules.purchasing.infrastructure.sqlalchemy.repositories import (
     SqlAlchemyPurchasingPostingConfigRepository,
     SqlAlchemySupplierRepository,
 )
+from accura.platform.numbering import DocumentNumbering
 from accura.platform.outbox import Outbox
 from accura.shared_kernel.errors import ValidationError
 
@@ -84,10 +85,21 @@ def build_purchasing_use_cases(
     payments = SqlAlchemyPaymentRepository(session)
     allocations = SqlAlchemyPaymentAllocationRepository(session)
     ledger = AccountingLedgerGateway(posting)
+    numbering = DocumentNumbering(session)
     return PurchasingUseCases(
         suppliers=ManageSuppliers(suppliers),
         posting_config=ManagePostingConfig(configs, accounts),
-        bills=ManageBills(bills, suppliers, configs, accounts, settings, ledger, audit, outbox),
+        bills=ManageBills(
+            bills,
+            suppliers,
+            configs,
+            accounts,
+            settings,
+            ledger,
+            audit,
+            outbox,
+            numbering=numbering,
+        ),
         debit_notes=ManageDebitNotes(
             debit_notes,
             suppliers,
@@ -98,6 +110,7 @@ def build_purchasing_use_cases(
             ledger,
             audit,
             outbox,
+            numbering=numbering,
         ),
         payments=ManagePayments(
             payments,
@@ -111,5 +124,6 @@ def build_purchasing_use_cases(
             ledger,
             audit,
             outbox,
+            numbering=numbering,
         ),
     )
