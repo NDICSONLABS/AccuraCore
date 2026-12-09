@@ -133,22 +133,22 @@ def create_invoice(request: Request) -> dict[str, Any]:
     }
 
 
-@view_config(route_name="sales.invoices", request_method="GET", renderer="json")
-def list_invoices(request: Request) -> dict[str, Any]:
-    entity_id = request.matchdict["entity_id"]
-    authorize_entity(request, Permission.SALES_MANAGE, entity_id)
-    services: SalesUseCases = request.sales
-    return {
-        "invoices": [
-            {
-                "id": i.id,
-                "number": i.number,
-                "status": i.status.value,
-                "total": str(i.total()),
-            }
-            for i in services.invoices.list(entity_id)
-        ]
-    }
+# @view_config(route_name="sales.invoices", request_method="GET", renderer="json")
+# def list_invoices(request: Request) -> dict[str, Any]:
+#     entity_id = request.matchdict["entity_id"]
+#     authorize_entity(request, Permission.SALES_MANAGE, entity_id)
+#     services: SalesUseCases = request.sales
+#     return {
+#         "invoices": [
+#             {
+#                 "id": i.id,
+#                 "number": i.number,
+#                 "status": i.status.value,
+#                 "total": str(i.total()),
+#             }
+#             for i in services.invoices.list(entity_id)
+#         ]
+#     }
 
 
 @view_config(route_name="sales.invoice.submit", request_method="POST", renderer="json")
@@ -175,25 +175,25 @@ def approve_invoice(request: Request) -> dict[str, Any]:
     return {"status": invoice.status.value}
 
 
-@view_config(route_name="sales.invoice.post", request_method="POST", renderer="json")
-def post_invoice(request: Request) -> dict[str, Any]:
-    require_csrf(request)
-    entity_id = request.matchdict["entity_id"]
-    authorize_entity(request, Permission.SALES_POST, entity_id)
-    services: SalesUseCases = request.sales
-    session: Session = request.dbsession
-    invoice_id = request.matchdict["invoice_id"]
-    user_id = current_user_id(request)
-
-    def action() -> dict[str, Any]:
-        invoice = services.invoices.post(session, entity_id, invoice_id, user_id)
-        return {
-            "status": invoice.status.value,
-            "journal_id": invoice.journal_id,
-            "engine_reference": invoice.engine_reference,
-        }
-
-    return _idempotent(request, entity_id, "sales.invoice.post", action)
+# @view_config(route_name="sales.invoice.post", request_method="POST", renderer="json")
+# def post_invoice(request: Request) -> dict[str, Any]:
+#     require_csrf(request)
+#     entity_id = request.matchdict["entity_id"]
+#     authorize_entity(request, Permission.SALES_POST, entity_id)
+#     services: SalesUseCases = request.sales
+#     session: Session = request.dbsession
+#     invoice_id = request.matchdict["invoice_id"]
+#     user_id = current_user_id(request)
+#
+#     def action() -> dict[str, Any]:
+#         invoice = services.invoices.post(session, entity_id, invoice_id, user_id)
+#         return {
+#             "status": invoice.status.value,
+#             "journal_id": invoice.journal_id,
+#             "engine_reference": invoice.engine_reference,
+#         }
+#
+#     return _idempotent(request, entity_id, "sales.invoice.post", action)
 
 
 @view_config(route_name="sales.invoice.outstanding", request_method="GET", renderer="json")
@@ -226,22 +226,22 @@ def create_credit_note(request: Request) -> dict[str, Any]:
     return {"id": note.id, "status": note.status.value, "total": str(note.total())}
 
 
-@view_config(route_name="sales.credit_notes", request_method="GET", renderer="json")
-def list_credit_notes(request: Request) -> dict[str, Any]:
-    entity_id = request.matchdict["entity_id"]
-    authorize_entity(request, Permission.SALES_MANAGE, entity_id)
-    services: SalesUseCases = request.sales
-    return {
-        "credit_notes": [
-            {
-                "id": n.id,
-                "number": n.number,
-                "status": n.status.value,
-                "total": str(n.total()),
-            }
-            for n in services.credit_notes.list(entity_id)
-        ]
-    }
+# @view_config(route_name="sales.credit_notes", request_method="GET", renderer="json")
+# def list_credit_notes(request: Request) -> dict[str, Any]:
+#     entity_id = request.matchdict["entity_id"]
+#     authorize_entity(request, Permission.SALES_MANAGE, entity_id)
+#     services: SalesUseCases = request.sales
+#     return {
+#         "credit_notes": [
+#             {
+#                 "id": n.id,
+#                 "number": n.number,
+#                 "status": n.status.value,
+#                 "total": str(n.total()),
+#             }
+#             for n in services.credit_notes.list(entity_id)
+#         ]
+#     }
 
 
 @view_config(route_name="sales.credit_note.submit", request_method="POST", renderer="json")
@@ -268,25 +268,25 @@ def approve_credit_note(request: Request) -> dict[str, Any]:
     return {"status": note.status.value}
 
 
-@view_config(route_name="sales.credit_note.post", request_method="POST", renderer="json")
-def post_credit_note(request: Request) -> dict[str, Any]:
-    require_csrf(request)
-    entity_id = request.matchdict["entity_id"]
-    authorize_entity(request, Permission.SALES_POST, entity_id)
-    services: SalesUseCases = request.sales
-    session: Session = request.dbsession
-    note_id = request.matchdict["credit_note_id"]
-    user_id = current_user_id(request)
-
-    def action() -> dict[str, Any]:
-        note = services.credit_notes.post(session, entity_id, note_id, user_id)
-        return {
-            "status": note.status.value,
-            "journal_id": note.journal_id,
-            "engine_reference": note.engine_reference,
-        }
-
-    return _idempotent(request, entity_id, "sales.credit_note.post", action)
+# @view_config(route_name="sales.credit_note.post", request_method="POST", renderer="json")
+# def post_credit_note(request: Request) -> dict[str, Any]:
+#     require_csrf(request)
+#     entity_id = request.matchdict["entity_id"]
+#     authorize_entity(request, Permission.SALES_POST, entity_id)
+#     services: SalesUseCases = request.sales
+#     session: Session = request.dbsession
+#     note_id = request.matchdict["credit_note_id"]
+#     user_id = current_user_id(request)
+#
+#     def action() -> dict[str, Any]:
+#         note = services.credit_notes.post(session, entity_id, note_id, user_id)
+#         return {
+#             "status": note.status.value,
+#             "journal_id": note.journal_id,
+#             "engine_reference": note.engine_reference,
+#         }
+#
+#     return _idempotent(request, entity_id, "sales.credit_note.post", action)
 
 
 @view_config(route_name="sales.receipts", request_method="POST", renderer="json")
@@ -314,23 +314,23 @@ def create_receipt(request: Request) -> dict[str, Any]:
     }
 
 
-@view_config(route_name="sales.receipts", request_method="GET", renderer="json")
-def list_receipts(request: Request) -> dict[str, Any]:
-    entity_id = request.matchdict["entity_id"]
-    authorize_entity(request, Permission.SALES_MANAGE, entity_id)
-    services: SalesUseCases = request.sales
-    return {
-        "receipts": [
-            {
-                "id": r.id,
-                "number": r.number,
-                "status": r.status.value,
-                "amount": str(r.amount),
-                "unallocated": str(r.unallocated_amount()),
-            }
-            for r in services.receipts.list(entity_id)
-        ]
-    }
+# @view_config(route_name="sales.receipts", request_method="GET", renderer="json")
+# def list_receipts(request: Request) -> dict[str, Any]:
+#     entity_id = request.matchdict["entity_id"]
+#     authorize_entity(request, Permission.SALES_MANAGE, entity_id)
+#     services: SalesUseCases = request.sales
+#     return {
+#         "receipts": [
+#             {
+#                 "id": r.id,
+#                 "number": r.number,
+#                 "status": r.status.value,
+#                 "amount": str(r.amount),
+#                 "unallocated": str(r.unallocated_amount()),
+#             }
+#             for r in services.receipts.list(entity_id)
+#         ]
+#     }
 
 
 @view_config(route_name="sales.receipt.allocate", request_method="POST", renderer="json")
@@ -349,26 +349,26 @@ def allocate_receipt(request: Request) -> dict[str, Any]:
     return {"id": allocation.id, "amount": str(allocation.amount)}
 
 
-@view_config(route_name="sales.receipt.post", request_method="POST", renderer="json")
-def post_receipt(request: Request) -> dict[str, Any]:
-    require_csrf(request)
-    entity_id = request.matchdict["entity_id"]
-    authorize_entity(request, Permission.SALES_POST, entity_id)
-    services: SalesUseCases = request.sales
-    session: Session = request.dbsession
-    receipt_id = request.matchdict["receipt_id"]
-    user_id = current_user_id(request)
-
-    def action() -> dict[str, Any]:
-        receipt = services.receipts.post(session, entity_id, receipt_id, user_id)
-        return {
-            "status": receipt.status.value,
-            "journal_id": receipt.journal_id,
-            "engine_reference": receipt.engine_reference,
-            "advances_account_id": receipt.advances_account_id,
-        }
-
-    return _idempotent(request, entity_id, "sales.receipt.post", action)
+# @view_config(route_name="sales.receipt.post", request_method="POST", renderer="json")
+# def post_receipt(request: Request) -> dict[str, Any]:
+#     require_csrf(request)
+#     entity_id = request.matchdict["entity_id"]
+#     authorize_entity(request, Permission.SALES_POST, entity_id)
+#     services: SalesUseCases = request.sales
+#     session: Session = request.dbsession
+#     receipt_id = request.matchdict["receipt_id"]
+#     user_id = current_user_id(request)
+#
+#     def action() -> dict[str, Any]:
+#         receipt = services.receipts.post(session, entity_id, receipt_id, user_id)
+#         return {
+#             "status": receipt.status.value,
+#             "journal_id": receipt.journal_id,
+#             "engine_reference": receipt.engine_reference,
+#             "advances_account_id": receipt.advances_account_id,
+#         }
+#
+#     return _idempotent(request, entity_id, "sales.receipt.post", action)
 
 
 @view_config(route_name="sales.receipt.reverse", request_method="POST", renderer="json")
@@ -411,3 +411,128 @@ def reverse_credit_note(request: Request) -> dict[str, Any]:
         }
 
     return _idempotent(request, entity_id, "sales.credit_note.reverse", action)
+
+
+@view_config(route_name="sales.invoices", request_method="GET", renderer="json")
+def list_invoices(request: Request) -> dict[str, Any]:
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.SALES_MANAGE, entity_id)
+    services: SalesUseCases = request.sales
+    return {
+        "invoices": [
+            {
+                "id": i.id,
+                "number": i.number,
+                "official_number": i.official_number,
+                "status": i.status.value,
+                "total": str(i.total()),
+            }
+            for i in services.invoices.list(entity_id)
+        ]
+    }
+
+
+@view_config(route_name="sales.invoice.post", request_method="POST", renderer="json")
+def post_invoice(request: Request) -> dict[str, Any]:
+    require_csrf(request)
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.SALES_POST, entity_id)
+    services: SalesUseCases = request.sales
+    session: Session = request.dbsession
+    invoice_id = request.matchdict["invoice_id"]
+    user_id = current_user_id(request)
+
+    def action() -> dict[str, Any]:
+        invoice = services.invoices.post(session, entity_id, invoice_id, user_id)
+        return {
+            "status": invoice.status.value,
+            "official_number": invoice.official_number,
+            "journal_id": invoice.journal_id,
+            "engine_reference": invoice.engine_reference,
+        }
+
+    return _idempotent(request, entity_id, "sales.invoice.post", action)
+
+
+@view_config(route_name="sales.credit_notes", request_method="GET", renderer="json")
+def list_credit_notes(request: Request) -> dict[str, Any]:
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.SALES_MANAGE, entity_id)
+    services: SalesUseCases = request.sales
+    return {
+        "credit_notes": [
+            {
+                "id": n.id,
+                "number": n.number,
+                "official_number": n.official_number,
+                "status": n.status.value,
+                "total": str(n.total()),
+            }
+            for n in services.credit_notes.list(entity_id)
+        ]
+    }
+
+
+@view_config(route_name="sales.credit_note.post", request_method="POST", renderer="json")
+def post_credit_note(request: Request) -> dict[str, Any]:
+    require_csrf(request)
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.SALES_POST, entity_id)
+    services: SalesUseCases = request.sales
+    session: Session = request.dbsession
+    note_id = request.matchdict["credit_note_id"]
+    user_id = current_user_id(request)
+
+    def action() -> dict[str, Any]:
+        note = services.credit_notes.post(session, entity_id, note_id, user_id)
+        return {
+            "status": note.status.value,
+            "official_number": note.official_number,
+            "journal_id": note.journal_id,
+            "engine_reference": note.engine_reference,
+        }
+
+    return _idempotent(request, entity_id, "sales.credit_note.post", action)
+
+
+@view_config(route_name="sales.receipts", request_method="GET", renderer="json")
+def list_receipts(request: Request) -> dict[str, Any]:
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.SALES_MANAGE, entity_id)
+    services: SalesUseCases = request.sales
+    return {
+        "receipts": [
+            {
+                "id": r.id,
+                "number": r.number,
+                "official_number": r.official_number,
+                "status": r.status.value,
+                "amount": str(r.amount),
+                "unallocated": str(r.unallocated_amount()),
+            }
+            for r in services.receipts.list(entity_id)
+        ]
+    }
+
+
+@view_config(route_name="sales.receipt.post", request_method="POST", renderer="json")
+def post_receipt(request: Request) -> dict[str, Any]:
+    require_csrf(request)
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.SALES_POST, entity_id)
+    services: SalesUseCases = request.sales
+    session: Session = request.dbsession
+    receipt_id = request.matchdict["receipt_id"]
+    user_id = current_user_id(request)
+
+    def action() -> dict[str, Any]:
+        receipt = services.receipts.post(session, entity_id, receipt_id, user_id)
+        return {
+            "status": receipt.status.value,
+            "official_number": receipt.official_number,
+            "journal_id": receipt.journal_id,
+            "engine_reference": receipt.engine_reference,
+            "advances_account_id": receipt.advances_account_id,
+        }
+
+    return _idempotent(request, entity_id, "sales.receipt.post", action)

@@ -14,6 +14,8 @@ from accura.shared_kernel.errors import ValidationError
 
 MAX_SEQUENCE_VALUE = 999_999
 
+DOCUMENT_TYPES = frozenset({"invoice", "credit_note", "receipt", "bill", "debit_note", "payment"})
+
 
 class DocumentNumberingModel(TimestampMixin, Base):
     __tablename__ = "document_numbering"
@@ -63,6 +65,10 @@ class DocumentNumbering:
     ) -> NumberingSetting:
         cleaned_type = document_type.strip().lower()
         cleaned_prefix = prefix.strip().upper()
+        if cleaned_type not in DOCUMENT_TYPES:
+            raise ValidationError(
+                "document_type must be one of: " + ", ".join(sorted(DOCUMENT_TYPES))
+            )
         if not cleaned_type:
             raise ValidationError("A document type is required.")
         if not cleaned_prefix:

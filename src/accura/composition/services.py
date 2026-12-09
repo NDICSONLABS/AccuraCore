@@ -196,6 +196,13 @@ def wire_services(config: Configurator) -> None:
         session: Session = request.dbsession
         return build_chart_use_case(session)
 
+    from accura.platform.numbering import DocumentNumbering
+
+    def numbering(request: Request) -> DocumentNumbering:
+        session: Session = request.dbsession
+        return DocumentNumbering(session)
+
+    config.add_request_method(numbering, "numbering", reify=True)
     config.add_request_method(chart, "chart", reify=True)
     config.add_request_method(identity, "identity", reify=True)
     config.add_request_method(organization, "organization", reify=True)

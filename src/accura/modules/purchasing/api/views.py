@@ -111,22 +111,22 @@ def create_bill(request: Request) -> dict[str, Any]:
     return {"id": bill.id, "status": bill.status.value, "total": str(bill.total())}
 
 
-@view_config(route_name="purchasing.bills", request_method="GET", renderer="json")
-def list_bills(request: Request) -> dict[str, Any]:
-    entity_id = request.matchdict["entity_id"]
-    authorize_entity(request, Permission.PURCHASING_MANAGE, entity_id)
-    services: PurchasingUseCases = request.purchasing
-    return {
-        "bills": [
-            {
-                "id": b.id,
-                "number": b.number,
-                "status": b.status.value,
-                "total": str(b.total()),
-            }
-            for b in services.bills.list(entity_id)
-        ]
-    }
+# @view_config(route_name="purchasing.bills", request_method="GET", renderer="json")
+# def list_bills(request: Request) -> dict[str, Any]:
+#     entity_id = request.matchdict["entity_id"]
+#     authorize_entity(request, Permission.PURCHASING_MANAGE, entity_id)
+#     services: PurchasingUseCases = request.purchasing
+#     return {
+#         "bills": [
+#             {
+#                 "id": b.id,
+#                 "number": b.number,
+#                 "status": b.status.value,
+#                 "total": str(b.total()),
+#             }
+#             for b in services.bills.list(entity_id)
+#         ]
+#     }
 
 
 @view_config(route_name="purchasing.bill.submit", request_method="POST", renderer="json")
@@ -149,25 +149,25 @@ def approve_bill(request: Request) -> dict[str, Any]:
     return {"status": bill.status.value}
 
 
-@view_config(route_name="purchasing.bill.post", request_method="POST", renderer="json")
-def post_bill(request: Request) -> dict[str, Any]:
-    require_csrf(request)
-    entity_id = request.matchdict["entity_id"]
-    authorize_entity(request, Permission.PURCHASING_POST, entity_id)
-    services: PurchasingUseCases = request.purchasing
-    session: Session = request.dbsession
-    bill_id = request.matchdict["bill_id"]
-    user_id = current_user_id(request)
-
-    def action() -> dict[str, Any]:
-        bill = services.bills.post(session, entity_id, bill_id, user_id)
-        return {
-            "status": bill.status.value,
-            "journal_id": bill.journal_id,
-            "engine_reference": bill.engine_reference,
-        }
-
-    return _idempotent(request, entity_id, "purchasing.bill.post", action)
+# @view_config(route_name="purchasing.bill.post", request_method="POST", renderer="json")
+# def post_bill(request: Request) -> dict[str, Any]:
+#     require_csrf(request)
+#     entity_id = request.matchdict["entity_id"]
+#     authorize_entity(request, Permission.PURCHASING_POST, entity_id)
+#     services: PurchasingUseCases = request.purchasing
+#     session: Session = request.dbsession
+#     bill_id = request.matchdict["bill_id"]
+#     user_id = current_user_id(request)
+#
+#     def action() -> dict[str, Any]:
+#         bill = services.bills.post(session, entity_id, bill_id, user_id)
+#         return {
+#             "status": bill.status.value,
+#             "journal_id": bill.journal_id,
+#             "engine_reference": bill.engine_reference,
+#         }
+#
+#     return _idempotent(request, entity_id, "purchasing.bill.post", action)
 
 
 @view_config(route_name="purchasing.debit_notes", request_method="POST", renderer="json")
@@ -191,22 +191,22 @@ def create_debit_note(request: Request) -> dict[str, Any]:
     return {"id": note.id, "status": note.status.value, "total": str(note.total())}
 
 
-@view_config(route_name="purchasing.debit_notes", request_method="GET", renderer="json")
-def list_debit_notes(request: Request) -> dict[str, Any]:
-    entity_id = request.matchdict["entity_id"]
-    authorize_entity(request, Permission.PURCHASING_MANAGE, entity_id)
-    services: PurchasingUseCases = request.purchasing
-    return {
-        "debit_notes": [
-            {
-                "id": n.id,
-                "number": n.number,
-                "status": n.status.value,
-                "total": str(n.total()),
-            }
-            for n in services.debit_notes.list(entity_id)
-        ]
-    }
+# @view_config(route_name="purchasing.debit_notes", request_method="GET", renderer="json")
+# def list_debit_notes(request: Request) -> dict[str, Any]:
+#     entity_id = request.matchdict["entity_id"]
+#     authorize_entity(request, Permission.PURCHASING_MANAGE, entity_id)
+#     services: PurchasingUseCases = request.purchasing
+#     return {
+#         "debit_notes": [
+#             {
+#                 "id": n.id,
+#                 "number": n.number,
+#                 "status": n.status.value,
+#                 "total": str(n.total()),
+#             }
+#             for n in services.debit_notes.list(entity_id)
+#         ]
+#     }
 
 
 @view_config(route_name="purchasing.debit_note.submit", request_method="POST", renderer="json")
@@ -233,25 +233,25 @@ def approve_debit_note(request: Request) -> dict[str, Any]:
     return {"status": note.status.value}
 
 
-@view_config(route_name="purchasing.debit_note.post", request_method="POST", renderer="json")
-def post_debit_note(request: Request) -> dict[str, Any]:
-    require_csrf(request)
-    entity_id = request.matchdict["entity_id"]
-    authorize_entity(request, Permission.PURCHASING_POST, entity_id)
-    services: PurchasingUseCases = request.purchasing
-    session: Session = request.dbsession
-    note_id = request.matchdict["debit_note_id"]
-    user_id = current_user_id(request)
-
-    def action() -> dict[str, Any]:
-        note = services.debit_notes.post(session, entity_id, note_id, user_id)
-        return {
-            "status": note.status.value,
-            "journal_id": note.journal_id,
-            "engine_reference": note.engine_reference,
-        }
-
-    return _idempotent(request, entity_id, "purchasing.debit_note.post", action)
+# @view_config(route_name="purchasing.debit_note.post", request_method="POST", renderer="json")
+# def post_debit_note(request: Request) -> dict[str, Any]:
+#     require_csrf(request)
+#     entity_id = request.matchdict["entity_id"]
+#     authorize_entity(request, Permission.PURCHASING_POST, entity_id)
+#     services: PurchasingUseCases = request.purchasing
+#     session: Session = request.dbsession
+#     note_id = request.matchdict["debit_note_id"]
+#     user_id = current_user_id(request)
+#
+#     def action() -> dict[str, Any]:
+#         note = services.debit_notes.post(session, entity_id, note_id, user_id)
+#         return {
+#             "status": note.status.value,
+#             "journal_id": note.journal_id,
+#             "engine_reference": note.engine_reference,
+#         }
+#
+#     return _idempotent(request, entity_id, "purchasing.debit_note.post", action)
 
 
 @view_config(
@@ -326,23 +326,23 @@ def create_payment(request: Request) -> dict[str, Any]:
     }
 
 
-@view_config(route_name="purchasing.payments", request_method="GET", renderer="json")
-def list_payments(request: Request) -> dict[str, Any]:
-    entity_id = request.matchdict["entity_id"]
-    authorize_entity(request, Permission.PURCHASING_MANAGE, entity_id)
-    services: PurchasingUseCases = request.purchasing
-    return {
-        "payments": [
-            {
-                "id": p.id,
-                "number": p.number,
-                "status": p.status.value,
-                "amount": str(p.amount),
-                "unallocated": str(p.unallocated_amount()),
-            }
-            for p in services.payments.list(entity_id)
-        ]
-    }
+# @view_config(route_name="purchasing.payments", request_method="GET", renderer="json")
+# def list_payments(request: Request) -> dict[str, Any]:
+#     entity_id = request.matchdict["entity_id"]
+#     authorize_entity(request, Permission.PURCHASING_MANAGE, entity_id)
+#     services: PurchasingUseCases = request.purchasing
+#     return {
+#         "payments": [
+#             {
+#                 "id": p.id,
+#                 "number": p.number,
+#                 "status": p.status.value,
+#                 "amount": str(p.amount),
+#                 "unallocated": str(p.unallocated_amount()),
+#             }
+#             for p in services.payments.list(entity_id)
+#         ]
+#     }
 
 
 @view_config(route_name="purchasing.payment.submit", request_method="POST", renderer="json")
@@ -385,26 +385,26 @@ def allocate_payment(request: Request) -> dict[str, Any]:
     return {"id": allocation.id, "amount": str(allocation.amount)}
 
 
-@view_config(route_name="purchasing.payment.post", request_method="POST", renderer="json")
-def post_payment(request: Request) -> dict[str, Any]:
-    require_csrf(request)
-    entity_id = request.matchdict["entity_id"]
-    authorize_entity(request, Permission.PURCHASING_POST, entity_id)
-    services: PurchasingUseCases = request.purchasing
-    session: Session = request.dbsession
-    payment_id = request.matchdict["payment_id"]
-    user_id = current_user_id(request)
-
-    def action() -> dict[str, Any]:
-        payment = services.payments.post(session, entity_id, payment_id, user_id)
-        return {
-            "status": payment.status.value,
-            "journal_id": payment.journal_id,
-            "engine_reference": payment.engine_reference,
-            "prepayments_account_id": payment.prepayments_account_id,
-        }
-
-    return _idempotent(request, entity_id, "purchasing.payment.post", action)
+# @view_config(route_name="purchasing.payment.post", request_method="POST", renderer="json")
+# def post_payment(request: Request) -> dict[str, Any]:
+#     require_csrf(request)
+#     entity_id = request.matchdict["entity_id"]
+#     authorize_entity(request, Permission.PURCHASING_POST, entity_id)
+#     services: PurchasingUseCases = request.purchasing
+#     session: Session = request.dbsession
+#     payment_id = request.matchdict["payment_id"]
+#     user_id = current_user_id(request)
+#
+#     def action() -> dict[str, Any]:
+#         payment = services.payments.post(session, entity_id, payment_id, user_id)
+#         return {
+#             "status": payment.status.value,
+#             "journal_id": payment.journal_id,
+#             "engine_reference": payment.engine_reference,
+#             "prepayments_account_id": payment.prepayments_account_id,
+#         }
+#
+#     return _idempotent(request, entity_id, "purchasing.payment.post", action)
 
 
 @view_config(route_name="purchasing.payment.reverse", request_method="POST", renderer="json")
@@ -447,3 +447,128 @@ def reverse_debit_note(request: Request) -> dict[str, Any]:
         }
 
     return _idempotent(request, entity_id, "purchasing.debit_note.reverse", action)
+
+
+@view_config(route_name="purchasing.bills", request_method="GET", renderer="json")
+def list_bills(request: Request) -> dict[str, Any]:
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.PURCHASING_MANAGE, entity_id)
+    services: PurchasingUseCases = request.purchasing
+    return {
+        "bills": [
+            {
+                "id": b.id,
+                "number": b.number,
+                "official_number": b.official_number,
+                "status": b.status.value,
+                "total": str(b.total()),
+            }
+            for b in services.bills.list(entity_id)
+        ]
+    }
+
+
+@view_config(route_name="purchasing.bill.post", request_method="POST", renderer="json")
+def post_bill(request: Request) -> dict[str, Any]:
+    require_csrf(request)
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.PURCHASING_POST, entity_id)
+    services: PurchasingUseCases = request.purchasing
+    session: Session = request.dbsession
+    bill_id = request.matchdict["bill_id"]
+    user_id = current_user_id(request)
+
+    def action() -> dict[str, Any]:
+        bill = services.bills.post(session, entity_id, bill_id, user_id)
+        return {
+            "status": bill.status.value,
+            "official_number": bill.official_number,
+            "journal_id": bill.journal_id,
+            "engine_reference": bill.engine_reference,
+        }
+
+    return _idempotent(request, entity_id, "purchasing.bill.post", action)
+
+
+@view_config(route_name="purchasing.debit_notes", request_method="GET", renderer="json")
+def list_debit_notes(request: Request) -> dict[str, Any]:
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.PURCHASING_MANAGE, entity_id)
+    services: PurchasingUseCases = request.purchasing
+    return {
+        "debit_notes": [
+            {
+                "id": n.id,
+                "number": n.number,
+                "official_number": n.official_number,
+                "status": n.status.value,
+                "total": str(n.total()),
+            }
+            for n in services.debit_notes.list(entity_id)
+        ]
+    }
+
+
+@view_config(route_name="purchasing.debit_note.post", request_method="POST", renderer="json")
+def post_debit_note(request: Request) -> dict[str, Any]:
+    require_csrf(request)
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.PURCHASING_POST, entity_id)
+    services: PurchasingUseCases = request.purchasing
+    session: Session = request.dbsession
+    note_id = request.matchdict["debit_note_id"]
+    user_id = current_user_id(request)
+
+    def action() -> dict[str, Any]:
+        note = services.debit_notes.post(session, entity_id, note_id, user_id)
+        return {
+            "status": note.status.value,
+            "official_number": note.official_number,
+            "journal_id": note.journal_id,
+            "engine_reference": note.engine_reference,
+        }
+
+    return _idempotent(request, entity_id, "purchasing.debit_note.post", action)
+
+
+@view_config(route_name="purchasing.payments", request_method="GET", renderer="json")
+def list_payments(request: Request) -> dict[str, Any]:
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.PURCHASING_MANAGE, entity_id)
+    services: PurchasingUseCases = request.purchasing
+    return {
+        "payments": [
+            {
+                "id": p.id,
+                "number": p.number,
+                "official_number": p.official_number,
+                "status": p.status.value,
+                "amount": str(p.amount),
+                "unallocated": str(p.unallocated_amount()),
+            }
+            for p in services.payments.list(entity_id)
+        ]
+    }
+
+
+@view_config(route_name="purchasing.payment.post", request_method="POST", renderer="json")
+def post_payment(request: Request) -> dict[str, Any]:
+    require_csrf(request)
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.PURCHASING_POST, entity_id)
+    services: PurchasingUseCases = request.purchasing
+    session: Session = request.dbsession
+    payment_id = request.matchdict["payment_id"]
+    user_id = current_user_id(request)
+
+    def action() -> dict[str, Any]:
+        payment = services.payments.post(session, entity_id, payment_id, user_id)
+        return {
+            "status": payment.status.value,
+            "official_number": payment.official_number,
+            "journal_id": payment.journal_id,
+            "engine_reference": payment.engine_reference,
+            "prepayments_account_id": payment.prepayments_account_id,
+        }
+
+    return _idempotent(request, entity_id, "purchasing.payment.post", action)
