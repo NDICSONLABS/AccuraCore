@@ -267,13 +267,15 @@ class ManageExports:
         slug: str,
         actor_user_id: str,
     ) -> ExportDocument:
-        headers = ("ref", "label", "kind", "side", "amount")
+        headers = ("ref", "label", "kind", "side", "gross", "contra", "amount")
         rows = [
             (
                 line.ref,
                 line.label,
                 line.kind.value,
                 line.side.value if line.side is not None else "",
+                str(line.gross) if line.gross is not None else "",
+                str(line.contra) if line.contra is not None else "",
                 str(line.amount),
             )
             for line in report.lines

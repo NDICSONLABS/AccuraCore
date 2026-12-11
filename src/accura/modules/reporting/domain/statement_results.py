@@ -20,6 +20,8 @@ class StatementLineResult:
     position: int
     side: StatementSide | None
     amount: Decimal
+    gross: Decimal | None = None
+    contra: Decimal | None = None
 
 
 @dataclass(frozen=True)

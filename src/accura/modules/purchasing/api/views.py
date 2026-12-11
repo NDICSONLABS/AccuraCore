@@ -17,6 +17,7 @@ from accura.platform.security.helpers import (
     current_user_id,
     require_csrf,
 )
+from accura.platform.web.pagination import paginate
 from accura.platform.web.requests import json_object
 from accura.shared_kernel.errors import ValidationError
 
@@ -67,17 +68,17 @@ def create_supplier(request: Request) -> dict[str, Any]:
     return {"id": supplier.id, "name": supplier.name}
 
 
-@view_config(route_name="purchasing.suppliers", request_method="GET", renderer="json")
-def list_suppliers(request: Request) -> dict[str, Any]:
-    entity_id = request.matchdict["entity_id"]
-    authorize_entity(request, Permission.PURCHASING_MANAGE, entity_id)
-    services: PurchasingUseCases = request.purchasing
-    return {
-        "suppliers": [
-            {"id": s.id, "name": s.name, "email": s.email}
-            for s in services.suppliers.list(entity_id)
-        ]
-    }
+# @view_config(route_name="purchasing.suppliers", request_method="GET", renderer="json")
+# def list_suppliers(request: Request) -> dict[str, Any]:
+#     entity_id = request.matchdict["entity_id"]
+#     authorize_entity(request, Permission.PURCHASING_MANAGE, entity_id)
+#     services: PurchasingUseCases = request.purchasing
+#     return {
+#         "suppliers": [
+#             {"id": s.id, "name": s.name, "email": s.email}
+#             for s in services.suppliers.list(entity_id)
+#         ]
+#     }
 
 
 @view_config(route_name="purchasing.posting_config", request_method="POST", renderer="json")
@@ -449,23 +450,23 @@ def reverse_debit_note(request: Request) -> dict[str, Any]:
     return _idempotent(request, entity_id, "purchasing.debit_note.reverse", action)
 
 
-@view_config(route_name="purchasing.bills", request_method="GET", renderer="json")
-def list_bills(request: Request) -> dict[str, Any]:
-    entity_id = request.matchdict["entity_id"]
-    authorize_entity(request, Permission.PURCHASING_MANAGE, entity_id)
-    services: PurchasingUseCases = request.purchasing
-    return {
-        "bills": [
-            {
-                "id": b.id,
-                "number": b.number,
-                "official_number": b.official_number,
-                "status": b.status.value,
-                "total": str(b.total()),
-            }
-            for b in services.bills.list(entity_id)
-        ]
-    }
+# @view_config(route_name="purchasing.bills", request_method="GET", renderer="json")
+# def list_bills(request: Request) -> dict[str, Any]:
+#     entity_id = request.matchdict["entity_id"]
+#     authorize_entity(request, Permission.PURCHASING_MANAGE, entity_id)
+#     services: PurchasingUseCases = request.purchasing
+#     return {
+#         "bills": [
+#             {
+#                 "id": b.id,
+#                 "number": b.number,
+#                 "official_number": b.official_number,
+#                 "status": b.status.value,
+#                 "total": str(b.total()),
+#             }
+#             for b in services.bills.list(entity_id)
+#         ]
+#     }
 
 
 @view_config(route_name="purchasing.bill.post", request_method="POST", renderer="json")
@@ -490,23 +491,23 @@ def post_bill(request: Request) -> dict[str, Any]:
     return _idempotent(request, entity_id, "purchasing.bill.post", action)
 
 
-@view_config(route_name="purchasing.debit_notes", request_method="GET", renderer="json")
-def list_debit_notes(request: Request) -> dict[str, Any]:
-    entity_id = request.matchdict["entity_id"]
-    authorize_entity(request, Permission.PURCHASING_MANAGE, entity_id)
-    services: PurchasingUseCases = request.purchasing
-    return {
-        "debit_notes": [
-            {
-                "id": n.id,
-                "number": n.number,
-                "official_number": n.official_number,
-                "status": n.status.value,
-                "total": str(n.total()),
-            }
-            for n in services.debit_notes.list(entity_id)
-        ]
-    }
+# @view_config(route_name="purchasing.debit_notes", request_method="GET", renderer="json")
+# def list_debit_notes(request: Request) -> dict[str, Any]:
+#     entity_id = request.matchdict["entity_id"]
+#     authorize_entity(request, Permission.PURCHASING_MANAGE, entity_id)
+#     services: PurchasingUseCases = request.purchasing
+#     return {
+#         "debit_notes": [
+#             {
+#                 "id": n.id,
+#                 "number": n.number,
+#                 "official_number": n.official_number,
+#                 "status": n.status.value,
+#                 "total": str(n.total()),
+#             }
+#             for n in services.debit_notes.list(entity_id)
+#         ]
+#     }
 
 
 @view_config(route_name="purchasing.debit_note.post", request_method="POST", renderer="json")
@@ -531,24 +532,24 @@ def post_debit_note(request: Request) -> dict[str, Any]:
     return _idempotent(request, entity_id, "purchasing.debit_note.post", action)
 
 
-@view_config(route_name="purchasing.payments", request_method="GET", renderer="json")
-def list_payments(request: Request) -> dict[str, Any]:
-    entity_id = request.matchdict["entity_id"]
-    authorize_entity(request, Permission.PURCHASING_MANAGE, entity_id)
-    services: PurchasingUseCases = request.purchasing
-    return {
-        "payments": [
-            {
-                "id": p.id,
-                "number": p.number,
-                "official_number": p.official_number,
-                "status": p.status.value,
-                "amount": str(p.amount),
-                "unallocated": str(p.unallocated_amount()),
-            }
-            for p in services.payments.list(entity_id)
-        ]
-    }
+# @view_config(route_name="purchasing.payments", request_method="GET", renderer="json")
+# def list_payments(request: Request) -> dict[str, Any]:
+#     entity_id = request.matchdict["entity_id"]
+#     authorize_entity(request, Permission.PURCHASING_MANAGE, entity_id)
+#     services: PurchasingUseCases = request.purchasing
+#     return {
+#         "payments": [
+#             {
+#                 "id": p.id,
+#                 "number": p.number,
+#                 "official_number": p.official_number,
+#                 "status": p.status.value,
+#                 "amount": str(p.amount),
+#                 "unallocated": str(p.unallocated_amount()),
+#             }
+#             for p in services.payments.list(entity_id)
+#         ]
+#     }
 
 
 @view_config(route_name="purchasing.payment.post", request_method="POST", renderer="json")
@@ -572,3 +573,95 @@ def post_payment(request: Request) -> dict[str, Any]:
         }
 
     return _idempotent(request, entity_id, "purchasing.payment.post", action)
+
+
+@view_config(route_name="purchasing.suppliers", request_method="GET", renderer="json")
+def list_suppliers(request: Request) -> dict[str, Any]:
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.PURCHASING_MANAGE, entity_id)
+    services: PurchasingUseCases = request.purchasing
+    rows, page = paginate(
+        request, list(services.suppliers.list(entity_id)), sort_key=lambda s: s.name
+    )
+    return {
+        "suppliers": [{"id": s.id, "name": s.name, "email": s.email} for s in rows],
+        "total": page.total,
+        "limit": page.limit,
+        "offset": page.offset,
+    }
+
+
+@view_config(route_name="purchasing.bills", request_method="GET", renderer="json")
+def list_bills(request: Request) -> dict[str, Any]:
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.PURCHASING_MANAGE, entity_id)
+    services: PurchasingUseCases = request.purchasing
+    rows, page = paginate(
+        request, list(services.bills.list(entity_id)), sort_key=lambda b: b.number
+    )
+    return {
+        "bills": [
+            {
+                "id": b.id,
+                "number": b.number,
+                "official_number": b.official_number,
+                "status": b.status.value,
+                "total": str(b.total()),
+            }
+            for b in rows
+        ],
+        "total": page.total,
+        "limit": page.limit,
+        "offset": page.offset,
+    }
+
+
+@view_config(route_name="purchasing.debit_notes", request_method="GET", renderer="json")
+def list_debit_notes(request: Request) -> dict[str, Any]:
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.PURCHASING_MANAGE, entity_id)
+    services: PurchasingUseCases = request.purchasing
+    rows, page = paginate(
+        request, list(services.debit_notes.list(entity_id)), sort_key=lambda n: n.number
+    )
+    return {
+        "debit_notes": [
+            {
+                "id": n.id,
+                "number": n.number,
+                "official_number": n.official_number,
+                "status": n.status.value,
+                "total": str(n.total()),
+            }
+            for n in rows
+        ],
+        "total": page.total,
+        "limit": page.limit,
+        "offset": page.offset,
+    }
+
+
+@view_config(route_name="purchasing.payments", request_method="GET", renderer="json")
+def list_payments(request: Request) -> dict[str, Any]:
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.PURCHASING_MANAGE, entity_id)
+    services: PurchasingUseCases = request.purchasing
+    rows, page = paginate(
+        request, list(services.payments.list(entity_id)), sort_key=lambda p: p.number
+    )
+    return {
+        "payments": [
+            {
+                "id": p.id,
+                "number": p.number,
+                "official_number": p.official_number,
+                "status": p.status.value,
+                "amount": str(p.amount),
+                "unallocated": str(p.unallocated_amount()),
+            }
+            for p in rows
+        ],
+        "total": page.total,
+        "limit": page.limit,
+        "offset": page.offset,
+    }

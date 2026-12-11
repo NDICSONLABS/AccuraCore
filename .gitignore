@@ -1,13 +1,28 @@
-.env
-.venv/
+# Python
 __pycache__/
 *.py[cod]
 *.egg-info/
+build/
+dist/
+
+# Environments
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+
+# Tooling caches
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
-dist/
-build/
-*.db
-*.sqlite3
 .coverage
+htmlcov/
+
+# Editors
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db

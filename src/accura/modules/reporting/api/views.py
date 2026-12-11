@@ -204,6 +204,8 @@ def _statement_body(report: FinancialStatement) -> dict[str, Any]:
                 "kind": line.kind.value,
                 "position": line.position,
                 "side": line.side.value if line.side is not None else None,
+                "gross": str(line.gross) if line.gross is not None else None,
+                "contra": str(line.contra) if line.contra is not None else None,
                 "amount": str(line.amount),
             }
             for line in report.lines

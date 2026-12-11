@@ -21,6 +21,7 @@ from accura.modules.reporting.domain.configuration import (
     ResultPresentation,
 )
 from accura.modules.reporting.domain.errors import StatementDefinitionError
+from accura.modules.reporting.domain.presentation import gross_and_contra
 from accura.modules.reporting.domain.reports import ZERO, AccountSums, validate_range
 from accura.modules.reporting.domain.statement_results import (
     FinancialStatement,
@@ -31,6 +32,7 @@ from accura.modules.reporting.domain.statements import (
     SYCEBUNOL_VERSION,
     BalanceDirection,
     FormulaOp,
+    LineFormula,
     LineKind,
     StatementDefinition,
     StatementKind,
@@ -104,7 +106,7 @@ class ManageStatements:
                     "COMPUTED_RESULT requires the Compte de résultat definition "
                     f"version '{version}'."
                 )
-            cr_amounts = self._evaluate(cr_definition, sums, StatementKind.COMPTE_RESULTAT, {})
+            cr_amounts, _ = self._evaluate(cr_definition, sums, StatementKind.COMPTE_RESULTAT, {})
             override["CH"] = cr_amounts.get("XE", ZERO)
 
         apportioned: dict[str, Decimal] = {}
@@ -116,7 +118,9 @@ class ManageStatements:
             apportioned = impairment_apportionments(sums)
             absorbed = apportioned_prefixes()
 
-        amounts = self._evaluate(definition, sums, kind, override, apportioned=apportioned)
+        amounts, breakdowns = self._evaluate(
+            definition, sums, kind, override, apportioned=apportioned
+        )
         lines = [
             StatementLineResult(
                 ref=line.ref,
@@ -125,6 +129,8 @@ class ManageStatements:
                 position=line.position,
                 side=line.side,
                 amount=amounts[line.ref],
+                gross=breakdowns[line.ref][0] if line.ref in breakdowns else None,
+                contra=breakdowns[line.ref][1] if line.ref in breakdowns else None,
             )
             for line in sorted(definition.lines, key=lambda item: item.position)
         ]
@@ -150,8 +156,9 @@ class ManageStatements:
         override: dict[str, Decimal],
         *,
         apportioned: dict[str, Decimal] | None = None,
-    ) -> dict[str, Decimal]:
+    ) -> tuple[dict[str, Decimal], dict[str, tuple[Decimal, Decimal]]]:
         extra = apportioned or {}
+        breakdowns: dict[str, tuple[Decimal, Decimal]] = {}
         by_ref = {line.ref: line for line in definition.lines}
         amounts: dict[str, Decimal] = {}
         visiting: set[str] = set()
@@ -169,8 +176,13 @@ class ManageStatements:
                 if ref in override:
                     amount = override[ref]
                 elif line.kind is LineKind.DETAIL:
-                    amount = self._detail_amount(line, sums, kind)
-                    amount += extra.get(ref, ZERO)
+                    supplement = extra.get(ref, ZERO)
+                    if kind is StatementKind.BILAN and line.side is StatementSide.ACTIF:
+                        gross, contra = gross_and_contra(line, sums)
+                        breakdowns[ref] = (gross, contra + supplement)
+                        amount = gross + contra + supplement
+                    else:
+                        amount = self._detail_amount(line, sums, kind) + supplement
                 else:
                     formula = line.formula
                     if formula is None:
@@ -182,6 +194,7 @@ class ManageStatements:
                         amount = values[0] - values[1]
                     if line.negative:
                         amount = -amount
+                    self._propagate_breakdown(ref, line, formula, breakdowns, kind)
             finally:
                 visiting.remove(ref)
             amounts[ref] = amount
@@ -189,7 +202,35 @@ class ManageStatements:
 
         for line in definition.lines:
             eval_ref(line.ref)
-        return amounts
+        return amounts, breakdowns
+
+    @staticmethod
+    def _propagate_breakdown(
+        ref: str,
+        line: StatementLine,
+        formula: LineFormula,
+        breakdowns: dict[str, tuple[Decimal, Decimal]],
+        kind: StatementKind,
+    ) -> None:
+        """Carry Brut and Amort/Dépréc through headings and totals.
+
+        Only actif lines have a breakdown, matching the template. A total is
+        skipped if any component lacks one, rather than reporting a partial
+        figure that would not reconcile to the net amount.
+        """
+        if kind is not StatementKind.BILAN or line.side is not StatementSide.ACTIF:
+            return
+        if any(component not in breakdowns for component in formula.refs):
+            return
+        if formula.op is FormulaOp.SUM:
+            gross = sum((breakdowns[r][0] for r in formula.refs), ZERO)
+            contra = sum((breakdowns[r][1] for r in formula.refs), ZERO)
+        else:
+            gross = breakdowns[formula.refs[0]][0] - breakdowns[formula.refs[1]][0]
+            contra = breakdowns[formula.refs[0]][1] - breakdowns[formula.refs[1]][1]
+        if line.negative:
+            gross, contra = -gross, -contra
+        breakdowns[ref] = (gross, contra)
 
     def _detail_amount(
         self,
