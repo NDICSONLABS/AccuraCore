@@ -176,3 +176,88 @@ paths.
 Concurrency: a single INSERT ... ON CONFLICT DO UPDATE ... RETURNING holds the
 counter row lock until commit, so simultaneous postings serialise and receive
 contiguous distinct numbers.
+
+## D-08 — Tax: RESOLVED as configurable; rates remain a stakeholder decision
+
+Source authority checked: accounting_spec.md §3/§5/§13; acc_prompt.txt §2.2/§3/§19;
+SYCEBNL guide Applications 8 and 11; export_sycebnl.xlsx classes 4 and 6.
+
+Established by the sources:
+- VAT accounts exist: 443 (output), 444 (payable/credit), 445 (recoverable),
+  446 (other turnover taxes).
+- Monetary scale is NUMERIC(13,4) throughout the persistence layer.
+- Jurisdiction-specific computation and tax filing are OUT of scope.
+- Inventing a rate is prohibited.
+
+Chosen behaviour: tax is an explicit per-entity configuration. No rate is seeded.
+A tax code must carry a rate supplied by the entity; EXEMPT and ZERO_RATE are
+expressible without inventing a rate. Nothing in this product claims tax
+compliance for any jurisdiction (accounting_spec.md §13).
+
+UNRESOLVED — approval requested, proposed defaults:
+
+D-08a Rounding mode for tax amounts.
+  Proposal: HALF_UP. Conventional for tax; not established by any source.
+  Alternatives offered: HALF_EVEN, DOWN.
+
+D-08b Rounding basis.
+  Proposal: PER_LINE (round each line's tax, then sum). Must be chosen explicitly
+  because PER_LINE and PER_DOCUMENT differ by cents on the same document, and
+  that difference changes the posted ledger. No default is applied silently.
+
+D-08c Applicable regime and rates per jurisdiction.
+  BLOCKED. Entity fixtures use CM/XAF but no supplied document states a Cameroonian
+  VAT rate, and an EBNL may be exempt. Requires a qualified stakeholder decision.
+  Until supplied, entities configure EXEMPT or their own approved rate.
+
+D-08d Whether tax is shown gross-inclusive or net-exclusive on documents.
+  Proposal: NET_EXCLUSIVE (tax added to line net). Not established by the sources.
+
+Status: domain primitives implemented and unit-tested. Posting integration is
+BLOCKED pending D-08a/b/d and is a separate increment.
+
+## D-08 — UPDATED with product-owner proposals
+
+D-08a Rounding mode: PROPOSED ROUND_HALF_UP. Not verified against a tax authority.
+  Remains explicit per-entity configuration; no mode is applied implicitly.
+D-08b Rounding basis: PROPOSED PER_LINE (round each line, then sum). Tested.
+  PER_DOCUMENT differs by cents on the same document and changes the posted
+  ledger, so the basis stays explicit configuration.
+D-08c Jurisdiction and rates: BLOCKED. No rate is seeded. No compliance claim.
+D-08d Tax presentation on documents (gross-inclusive vs net-exclusive):
+  STILL OPEN. The product owner's answer addressed the Bilan layout, not tax
+  presentation. Invoice/bill tax display is not implemented pending this.
+
+## D-17 — Bilan presentation: RESOLVED
+
+Three columns for actif (Brut / Amortissements-Dépréciations / Net); passif NET
+only, per ONEC p.297. Implemented and verified.
+Standard (single period) is the DEFAULT; comparative (current + prior) is opt-in.
+Prior period derives from the entity fiscal-year settings where available.
+Comparative mode is NOT yet implemented — blocked on fiscal-year accessors.
+
+## D-18 — 6324 English label: RESOLVED
+
+Source workbook `Sheet1 en` truncates 6324 to "Fees for regulated professions (legal".
+Product owner supplied: "Professional Fees (Legal and accounting fees)".
+Recorded as stakeholder-supplied, not OHADA published text. French unchanged.
+Applied via LABEL_OVERRIDES_EN with provenance in the code comment.
+
+## D-19 — CAFG: CONFIRMED as Note 33, not a cash-flow method
+
+ONEC p.342 Note 33 defines:
+  CAFG = Résultat net
+       + Dotations aux amortissements, dépréciations, provisions et autres
+       - Reprises d'amortissements, dépréciations, provisions et autres
+       + Valeurs comptables des cessions d'immobilisations
+       - Produits des cessions d'immobilisations
+The authoritative TFT (p.299) is the DIRECT method. No indirect TFT exists in the
+sources and none will be invented. CAFG will be implemented as a Note 33 indicator.
+
+## D-20 — Async exports: IN PROGRESS
+
+Foundation delivered: export_jobs table (0019), job state machine, repository with
+FOR UPDATE SKIP LOCKED claim, unit and concurrency tests.
+Content stored in PostgreSQL TEXT; object storage is a later substitution.
+Retention 24h default; expiry clears content so expired downloads cannot leak.
+Runner and HTTP endpoints are the next increment.

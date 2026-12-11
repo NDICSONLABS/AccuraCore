@@ -5,7 +5,44 @@ from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 
 MAX_EXPORT_ROWS = 10_000
-EXPORT_SCHEMA_VERSION = "1"
+
+# Bumped to 2 when the Bilan/CR statement export gained gross and contra columns.
+# Any change to a header tuple below is a contract change and must bump this.
+EXPORT_SCHEMA_VERSION = "2"
+
+TRIAL_BALANCE_EXPORT_HEADERS = (
+    "account_code",
+    "account_name",
+    "account_type",
+    "opening_debit",
+    "opening_credit",
+    "movement_debit",
+    "movement_credit",
+    "closing_debit",
+    "closing_credit",
+)
+
+GENERAL_LEDGER_EXPORT_HEADERS = (
+    "entry_date",
+    "journal_reference",
+    "journal_id",
+    "narration",
+    "debit",
+    "credit",
+    "running_balance",
+)
+
+STATEMENT_EXPORT_HEADERS = (
+    "ref",
+    "label",
+    "kind",
+    "side",
+    "gross",
+    "contra",
+    "amount",
+)
+
+CASH_FLOW_EXPORT_HEADERS = ("ref", "label", "amount")
 
 _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 

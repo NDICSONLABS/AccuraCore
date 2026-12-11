@@ -12,8 +12,12 @@ from accura.modules.reporting.application.manage_statements import ManageStateme
 from accura.modules.reporting.application.ports import ExportRenderer
 from accura.modules.reporting.domain.errors import ExportLimitError
 from accura.modules.reporting.domain.exports import (
+    CASH_FLOW_EXPORT_HEADERS,
     EXPORT_SCHEMA_VERSION,
+    GENERAL_LEDGER_EXPORT_HEADERS,
     MAX_EXPORT_ROWS,
+    STATEMENT_EXPORT_HEADERS,
+    TRIAL_BALANCE_EXPORT_HEADERS,
     ExportDocument,
     ExportKind,
 )
@@ -49,17 +53,7 @@ class ManageExports:
         actor_user_id: str,
     ) -> ExportDocument:
         report = self._reports.trial_balance(entity_id, start_date, end_date)
-        headers = (
-            "account_code",
-            "account_name",
-            "account_type",
-            "opening_debit",
-            "opening_credit",
-            "movement_debit",
-            "movement_credit",
-            "closing_debit",
-            "closing_credit",
-        )
+        headers = TRIAL_BALANCE_EXPORT_HEADERS
         rows = [
             (
                 row.account_code,
@@ -139,15 +133,7 @@ class ManageExports:
             entries.extend(page.entries)
             offset += MAX_PAGE_SIZE
 
-        headers = (
-            "entry_date",
-            "journal_reference",
-            "journal_id",
-            "narration",
-            "debit",
-            "credit",
-            "running_balance",
-        )
+        headers = GENERAL_LEDGER_EXPORT_HEADERS
         rows = [
             (
                 entry.entry_date.isoformat(),
@@ -221,7 +207,7 @@ class ManageExports:
         actor_user_id: str,
     ) -> ExportDocument:
         report = self._cash_flow.generate(entity_id, start_date, end_date)
-        headers = ("ref", "label", "amount")
+        headers = CASH_FLOW_EXPORT_HEADERS
         rows = [(line.ref, line.label, str(line.amount)) for line in report.lines]
         metadata = (
             *self._metadata(entity_id, report.currency_code, start_date, end_date, len(rows)),
@@ -267,7 +253,7 @@ class ManageExports:
         slug: str,
         actor_user_id: str,
     ) -> ExportDocument:
-        headers = ("ref", "label", "kind", "side", "gross", "contra", "amount")
+        headers = STATEMENT_EXPORT_HEADERS
         rows = [
             (
                 line.ref,

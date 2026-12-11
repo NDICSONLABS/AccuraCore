@@ -16,6 +16,14 @@ FRENCH_SHEET = "Sheet1"
 ENGLISH_SHEET = "Sheet1 en"
 HEADER_MARKER = "code"
 
+# Stakeholder-supplied English labels replacing truncated source text.
+# Provenance: product owner decision recorded in docs/decisions-needed.md (D-18).
+# This is NOT OHADA published text. French labels are authoritative and are
+# never overridden.
+LABEL_OVERRIDES_EN = {
+    "6324": "Professional Fees (Legal and accounting fees)",
+}
+
 
 def _rows(path: Path, sheet: str) -> dict[str, dict[str, str]]:
     workbook = load_workbook(path, read_only=True, data_only=True)
@@ -45,11 +53,27 @@ def _rows(path: Path, sheet: str) -> dict[str, dict[str, str]]:
         workbook.close()
 
 
-def load_official_chart(path: Path | None = None) -> tuple[OfficialChart, tuple[str, ...]]:
+def _looks_truncated(label: str) -> bool:
+    """Detect source truncation, including breaks mid-word.
+
+    The original check only caught labels ending at punctuation, so it missed
+    'Fees for regulated professions (legal'. Unbalanced parentheses catch that.
+    """
+    if not label:
+        return False
+    if label.endswith(("(", ",", "-", "/", ";", ":")):
+        return True
+    return label.count("(") != label.count(")")
+
+
+def load_official_chart(
+    path: Path | None = None,
+) -> tuple[OfficialChart, tuple[str, ...]]:
     """Read the supplied workbook. Returns the chart plus source-quality warnings.
 
     French labels come from Sheet1; English from 'Sheet1 en'. Nothing is translated
-    or completed here — defects in the source are reported, not repaired.
+    here. Documented stakeholder overrides replace known-truncated English text;
+    every other defect is reported, not repaired.
     """
     source = path if path is not None else DATA_PATH
     if not source.exists():
@@ -68,10 +92,16 @@ def load_official_chart(path: Path | None = None) -> tuple[OfficialChart, tuple[
             label_en = ""
         else:
             label_en = en_row["label_en"] or en_row["label"]
+
+        override = LABEL_OVERRIDES_EN.get(code)
+        if override is not None:
+            label_en = override
+        elif _looks_truncated(label_en):
+            warnings.append(f"{code}: English label appears truncated: {label_en!r}")
+
         if not label_en:
             warnings.append(f"{code}: no English label supplied.")
-        if label_en.endswith(("(", ",", "-", "/")):
-            warnings.append(f"{code}: English label appears truncated: {label_en!r}")
+
         try:
             nature = AccountNature(row["nature"])
         except ValueError as exc:
