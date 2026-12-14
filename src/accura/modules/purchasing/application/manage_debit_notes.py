@@ -257,3 +257,9 @@ class ManageDebitNotes:
             {"debit_note_id": note.id, "entity_id": entity_id, "reversal_journal_id": reversal_id},
         )
         return note
+
+    def count(self, entity_id: str) -> int:
+        return self._debit_notes.count_by_entity(entity_id)
+
+    def list_page(self, entity_id: str, limit: int, offset: int) -> Sequence[DebitNote]:
+        return self._debit_notes.page_by_entity(entity_id, limit, offset)

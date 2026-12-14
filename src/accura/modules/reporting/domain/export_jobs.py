@@ -7,6 +7,7 @@ from enum import StrEnum
 from accura.modules.reporting.domain.exports import ExportKind
 
 DEFAULT_RETENTION_HOURS = 24
+ASYNC_MAX_EXPORT_ROWS = 1_000_000
 
 
 class ExportJobStatus(StrEnum):
@@ -19,6 +20,10 @@ class ExportJobStatus(StrEnum):
 
 class ExportJobStateError(Exception):
     """Requested transition is not allowed from the current job status."""
+
+
+class ExportNotReadyError(Exception):
+    """The job has not succeeded, or its download window has closed."""
 
 
 @dataclass(frozen=True)

@@ -110,14 +110,17 @@ class ManageExports:
         start_date: date,
         end_date: date,
         actor_user_id: str,
+        *,
+        max_rows: int | None = None,
     ) -> ExportDocument:
+        cap = MAX_EXPORT_ROWS if max_rows is None else max_rows
         first = self._reports.general_ledger(
             entity_id, account_id, start_date, end_date, limit=MAX_PAGE_SIZE, offset=0
         )
-        if first.total_rows > MAX_EXPORT_ROWS:
+        if first.total_rows > cap:
             raise ExportLimitError(
-                f"General ledger has {first.total_rows} rows; the synchronous export "
-                f"cap is {MAX_EXPORT_ROWS}. Narrow the date range."
+                f"General ledger has {first.total_rows} rows; the export "
+                f"cap is {cap}. Narrow the date range."
             )
         entries = list(first.entries)
         offset = MAX_PAGE_SIZE
@@ -182,8 +185,16 @@ class ManageExports:
         end_date: date,
         actor_user_id: str,
         version: str = SYCEBUNOL_VERSION,
+        *,
+        fiscal_year_start: tuple[int, int] | None = None,
     ) -> ExportDocument:
-        report = self._statements.bilan(entity_id, start_date, end_date, version)
+        report = self._statements.bilan(
+            entity_id,
+            start_date,
+            end_date,
+            version,
+            fiscal_year_start=fiscal_year_start,
+        )
         return self._statement_document(report, ExportKind.BILAN, "bilan", actor_user_id)
 
     def export_compte_resultat(
@@ -263,6 +274,9 @@ class ManageExports:
                 str(line.gross) if line.gross is not None else "",
                 str(line.contra) if line.contra is not None else "",
                 str(line.amount),
+                str(line.comparative_gross) if line.comparative_gross is not None else "",
+                str(line.comparative_contra) if line.comparative_contra is not None else "",
+                str(line.comparative_amount) if line.comparative_amount is not None else "",
             )
             for line in report.lines
         ]
@@ -277,12 +291,32 @@ class ManageExports:
             ("Statement", report.kind.value),
             ("Definition version", report.version),
             ("Result presentation", report.result_presentation.value),
+            ("Presentation", report.presentation.value),
+            (
+                "Comparative period start",
+                report.comparative_start_date.isoformat()
+                if report.comparative_start_date is not None
+                else "",
+            ),
+            (
+                "Comparative period end",
+                report.comparative_end_date.isoformat()
+                if report.comparative_end_date is not None
+                else "",
+            ),
             *(
                 (
                     f"Control {control.code}",
                     f"{'PASS' if control.passed else 'FAIL'} ({control.left} vs {control.right})",
                 )
                 for control in report.controls
+            ),
+            *(
+                (
+                    f"Comparative control {control.code}",
+                    f"{'PASS' if control.passed else 'FAIL'} ({control.left} vs {control.right})",
+                )
+                for control in report.comparative_controls
             ),
             ("Unmapped accounts", ", ".join(report.unmapped_codes) or "none"),
         )
@@ -298,6 +332,7 @@ class ManageExports:
             {
                 "definition_version": report.version,
                 "result_presentation": report.result_presentation.value,
+                "presentation": report.presentation.value,
             },
         )
         return ExportDocument(

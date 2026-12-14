@@ -257,3 +257,9 @@ class ManageReceipts:
             {"receipt_id": receipt.id, "entity_id": entity_id, "reversal_journal_id": reversal_id},
         )
         return receipt
+
+    def count(self, entity_id: str) -> int:
+        return self._receipts.count_by_entity(entity_id)
+
+    def list_page(self, entity_id: str, limit: int, offset: int) -> Sequence[Receipt]:
+        return self._receipts.page_by_entity(entity_id, limit, offset)

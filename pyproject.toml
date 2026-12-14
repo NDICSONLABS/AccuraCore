@@ -20,6 +20,9 @@ dependencies = [
     "python-accounting==2.1.0",
     "waitress==3.0.2",
     "argon2-cffi==25.1.0",
+    "pyramid-jinja2==2.11",
+    "Jinja2==3.1.6",
+    "MarkupSafe==3.0.4",
     "setuptools<81",
 ]
 
@@ -35,6 +38,7 @@ dev = [
 accura-serve = "accura.bootstrap:serve"
 accura-seed = "accura.cli:seed_demo"
 accura-consume-outbox = "accura.cli:consume_outbox_command"
+accura-run-export-jobs = "accura.modules.reporting.infrastructure.export_runner:main"
 
 [project.entry-points."paste.app_factory"]
 main = "accura:main"
@@ -42,6 +46,9 @@ main = "accura:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 exclude = ["*.tests*"]
+
+[tool.setuptools.package-data]
+accura = ["static/*", "ui/templates/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "src/accura/modules"]
@@ -56,6 +63,7 @@ filterwarnings = [
     # docs/operations/dependency-warnings.md — remove each filter when resolved.
     'ignore:.*cgi.*is deprecated:DeprecationWarning:webob\.compat',
     'ignore:datetime\.datetime\.utcnow\(\) is deprecated:DeprecationWarning:webob\.cookies',
+    'ignore:datetime\.datetime\.utcnow\(\) is deprecated:DeprecationWarning:webob\.response',
     'ignore:pkg_resources is deprecated as an API:UserWarning:pyramid\.asset',
     'ignore:Deprecated call to `pkg_resources\.declare_namespace:DeprecationWarning:pkg_resources',
 ]

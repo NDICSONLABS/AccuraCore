@@ -72,9 +72,8 @@ class SqlAlchemyExportJobRepository:
         always persisted as claimed. Concurrent callers skip locked rows; finding
         nothing pending returns None, which is correct, not an error.
 
-        entity_id=None drains the global queue (shared worker). Passing an entity
-        restricts the claim to that tenant, which allows per-tenant workers and
-        prevents one tenant's backlog from starving another.
+        entity_id=None drains the global queue. Passing an entity restricts the
+        claim to that tenant so one backlog cannot starve another.
         """
         pending = sa.select(ExportJobModel.id).where(
             ExportJobModel.status == ExportJobStatus.PENDING.value
@@ -136,10 +135,10 @@ class SqlAlchemyExportJobRepository:
         )
         return [self._to_domain(m) for m in self._s.execute(stmt).scalars()]
 
-    def expired_ids(self, now: datetime) -> Sequence[str]:
-        stmt = sa.select(ExportJobModel.id).where(
+    def expired(self, now: datetime) -> Sequence[ExportJob]:
+        stmt = sa.select(ExportJobModel).where(
             ExportJobModel.status == ExportJobStatus.SUCCEEDED.value,
             ExportJobModel.expires_at.is_not(None),
             ExportJobModel.expires_at <= now,
         )
-        return [str(value) for value in self._s.execute(stmt).scalars()]
+        return [self._to_domain(m) for m in self._s.execute(stmt).scalars()]

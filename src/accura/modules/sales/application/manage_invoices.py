@@ -143,51 +143,6 @@ class ManageInvoices:
         )
         return invoice
 
-    # def post(
-    #     self, session: Session, entity_id: str, invoice_id: str, actor_user_id: str
-    # ) -> Invoice:
-    #     invoice = self._load(entity_id, invoice_id)
-    #     if invoice.status is not InvoiceStatus.APPROVED:
-    #         raise InvoiceStateError("Only approved invoices can be posted.")
-    #     config = self._configs.get(entity_id)
-    #     if config is None:
-    #         raise PostingConfigMissingError(
-    #             "Configure the receivable account before posting invoices."
-    #         )
-    #     total = invoice.total()
-    #     journal_id, engine_reference = self._ledger.post(
-    #         session,
-    #         entity_id,
-    #         invoice.number,
-    #         invoice.issue_date,
-    #         f"Sales invoice {invoice.number}",
-    #         [
-    #             (config.receivable_account_id, total, Decimal("0")),
-    #             (invoice.revenue_account_id, Decimal("0"), total),
-    #         ],
-    #         actor_user_id,
-    #     )
-    #     invoice.status = InvoiceStatus.POSTED
-    #     invoice.journal_id = journal_id
-    #     invoice.engine_reference = engine_reference
-    #     self._invoices.save(invoice)
-    #     self._audit.record(
-    #         entity_id,
-    #         actor_user_id,
-    #         "invoice.posted",
-    #         "invoice",
-    #         invoice.id,
-    #         {
-    #             "number": invoice.number,
-    #             "journal_id": journal_id,
-    #             "engine_reference": engine_reference,
-    #         },
-    #     )
-    #     self._outbox.emit(
-    #         "invoice.posted",
-    #         {"invoice_id": invoice.id, "entity_id": entity_id, "journal_id": journal_id},
-    #     )
-    #     return invoice
     def post(
         self, session: Session, entity_id: str, invoice_id: str, actor_user_id: str
     ) -> Invoice:
@@ -248,3 +203,9 @@ class ManageInvoices:
 
     def list(self, entity_id: str) -> Sequence[Invoice]:
         return self._invoices.list_by_entity(entity_id)
+
+    def count(self, entity_id: str) -> int:
+        return self._invoices.count_by_entity(entity_id)
+
+    def list_page(self, entity_id: str, limit: int, offset: int) -> Sequence[Invoice]:
+        return self._invoices.page_by_entity(entity_id, limit, offset)

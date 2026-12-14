@@ -27,6 +27,7 @@ from accura.modules.organization.public import (
     build_organization_use_cases,
 )
 from accura.modules.reporting.domain.cash_flow import CashFlowRule
+from accura.modules.reporting.domain.exports import EXPORT_SCHEMA_VERSION
 from accura.modules.reporting.public import (
     OrganizationEntityDirectory as ReportingEntityDirectory,
 )
@@ -125,9 +126,19 @@ def _rows(resp: Any) -> list[list[str]]:
 
 
 def _data(resp: Any) -> dict[str, str]:
+    """Map line ref to its current-period amount, located by header name.
+
+    Positional indexing (row[-1]) broke when statement exports gained comparative
+    columns. Both the statement and cash-flow contracts carry 'ref' and 'amount'
+    headers, so name-based lookup is correct for either and survives future
+    column additions.
+    """
     rows = _rows(resp)
     blank = rows.index([])
-    return {row[0]: row[-1] for row in rows[blank + 2 :]}
+    header = rows[blank + 1]
+    ref_index = header.index("ref")
+    amount_index = header.index("amount")
+    return {row[ref_index]: row[amount_index] for row in rows[blank + 2 :]}
 
 
 def test_bilan_export_carries_version_and_mode(reporting_engine: Engine, api: TestApp) -> None:
@@ -138,6 +149,7 @@ def test_bilan_export_carries_version_and_mode(reporting_engine: Engine, api: Te
         headers=headers,
     )
     assert resp.content_type == "text/csv"
+    assert resp.headers["X-Report-Schema-version"] == EXPORT_SCHEMA_VERSION
     assert resp.headers["X-Report-Result-presentation"] == "COMPUTED_RESULT"
     amounts = _data(resp)
     assert Decimal(amounts["BZ"]) == Decimal("1250.0000")

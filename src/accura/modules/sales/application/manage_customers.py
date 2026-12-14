@@ -31,3 +31,9 @@ class ManageCustomers:
 
     def list(self, entity_id: str) -> Sequence[Customer]:
         return self._customers.list_by_entity(entity_id)
+
+    def count(self, entity_id: str) -> int:
+        return self._customers.count_by_entity(entity_id)
+
+    def list_page(self, entity_id: str, limit: int, offset: int) -> Sequence[Customer]:
+        return self._customers.page_by_entity(entity_id, limit, offset)

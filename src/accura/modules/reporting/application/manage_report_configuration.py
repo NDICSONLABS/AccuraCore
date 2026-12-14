@@ -9,6 +9,7 @@ from accura.modules.reporting.domain.cash_flow import (
     validate_rules,
 )
 from accura.modules.reporting.domain.configuration import (
+    BilanPresentation,
     EntityReportConfig,
     ImpairmentApportionment,
     ResultPresentation,
@@ -88,5 +89,18 @@ class ManageReportConfiguration:
                 "impairment_apportionment must be CODE_CATEGORY or PRO_RATA_GROSS."
             ) from exc
         config = dataclasses.replace(self.get(entity_id), impairment_apportionment=parsed)
+        self._configs.save(config)
+        return config
+
+    def set_bilan_presentation(
+        self, entity_id: str, presentation: BilanPresentation | str
+    ) -> EntityReportConfig:
+        try:
+            parsed = BilanPresentation(str(presentation).strip().upper())
+        except ValueError as exc:
+            raise ReportConfigurationError(
+                "bilan_presentation must be STANDARD or COMPARATIVE."
+            ) from exc
+        config = dataclasses.replace(self.get(entity_id), bilan_presentation=parsed)
         self._configs.save(config)
         return config

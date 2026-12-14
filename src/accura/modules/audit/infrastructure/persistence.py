@@ -12,7 +12,12 @@ from accura.modules.audit.domain.events import AuditEvent
 from accura.platform.database.base import Base
 from accura.platform.database.types import UtcDateTime
 from accura.shared_kernel.clock import utc_now
+from accura.shared_kernel.errors import ValidationError
 from accura.shared_kernel.ids import generate_uuid
+
+# Upper bound for a single recent-activity read. A conventional pagination cap,
+# not an accounting rule. Callers needing full history use list_for_entity.
+MAX_RECENT_EVENTS = 200
 
 
 class AuditEventModel(Base):
@@ -33,6 +38,20 @@ class AuditEventModel(Base):
 class SqlAlchemyAuditStore:
     def __init__(self, session: Session) -> None:
         self._s = session
+
+    @staticmethod
+    def _to_domain(m: AuditEventModel) -> AuditEvent:
+        return AuditEvent(
+            id=m.id,
+            entity_id=m.entity_id,
+            actor_user_id=m.actor_user_id,
+            action=m.action,
+            resource_type=m.resource_type,
+            resource_id=m.resource_id,
+            occurred_at=m.occurred_at,
+            payload=m.payload,
+            correlation_id=m.correlation_id,
+        )
 
     def append(self, event: AuditEvent) -> None:
         self._s.add(
@@ -56,20 +75,24 @@ class SqlAlchemyAuditStore:
             .where(AuditEventModel.entity_id == entity_id)
             .order_by(AuditEventModel.occurred_at)
         )
-        return [
-            AuditEvent(
-                m.id,
-                m.entity_id,
-                m.actor_user_id,
-                m.action,
-                m.resource_type,
-                m.resource_id,
-                m.occurred_at,
-                m.payload,
-                m.correlation_id,
-            )
-            for m in self._s.execute(stmt).scalars()
-        ]
+        return [self._to_domain(m) for m in self._s.execute(stmt).scalars()]
+
+    def list_recent(self, entity_id: str, limit: int) -> Sequence[AuditEvent]:
+        """Newest events first, bounded, scoped to one entity.
+
+        Ordering is occurred_at DESC then id DESC. The id tiebreak makes the
+        order deterministic when events share a timestamp, which happens when
+        several records are written in one transaction.
+        """
+        if limit < 1 or limit > MAX_RECENT_EVENTS:
+            raise ValidationError(f"limit must be between 1 and {MAX_RECENT_EVENTS}.")
+        stmt = (
+            sa.select(AuditEventModel)
+            .where(AuditEventModel.entity_id == entity_id)
+            .order_by(AuditEventModel.occurred_at.desc(), AuditEventModel.id.desc())
+            .limit(limit)
+        )
+        return [self._to_domain(m) for m in self._s.execute(stmt).scalars()]
 
 
 class RecordingAuditSink:

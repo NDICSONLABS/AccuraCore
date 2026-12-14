@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Choose entity · Accura{% endblock %}
+{% block body %}
+<main id="main" class="main">
+  <div class="page-header">
+    <div class="page-header__titles">
+      <h1>Choose a legal entity</h1>
+      <p class="context-line">
+        Every financial record belongs to one legal entity. Screens open in the
+        entity you choose.
+      </p>
+    </div>
+    <form method="post" action="{{ request.route_url('ui.sign_out') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn" type="submit">Sign out</button>
+    </form>
+  </div>
+
+  {% if not blocks %}
+  <div class="state">
+    <div class="state__title">No entities available</div>
+    <p>Your account has no organization with financial view access. Ask an
+       administrator to grant you a role.</p>
+  </div>
+  {% endif %}
+
+  {% for block in blocks %}
+  <section class="panel">
+    <h2 class="panel__title">{{ block.org.name }}</h2>
+    {% if block.entities %}
+    <div class="table-wrap">
+      <table class="data">
+        <caption>Legal entities in this organization</caption>
+        <thead>
+          <tr>
+            <th scope="col">Entity</th>
+            <th scope="col">Jurisdiction</th>
+            <th scope="col">Framework</th>
+            <th scope="col">Currency</th>
+            <th scope="col">Fiscal year starts</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for entity in block.entities %}
+          <tr>
+            <td>{{ entity.name }}</td>
+            <td>{{ entity.jurisdiction }}</td>
+            <td>{{ entity.reporting_framework }}</td>
+            <td>{{ entity.currency_code }}</td>
+            <td>{{ "%02d-%02d"|format(entity.fiscal_year_start_month,
+                                      entity.fiscal_year_start_day) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="context-line">This organization has no legal entities yet.</p>
+    {% endif %}
+  </section>
+  {% endfor %}
+</main>
+{% endblock %}

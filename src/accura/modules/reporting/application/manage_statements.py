@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
@@ -17,10 +18,16 @@ from accura.modules.reporting.domain.apportionment import (
     impairment_apportionments,
 )
 from accura.modules.reporting.domain.configuration import (
+    BilanPresentation,
+    EntityReportConfig,
     ImpairmentApportionment,
     ResultPresentation,
 )
-from accura.modules.reporting.domain.errors import StatementDefinitionError
+from accura.modules.reporting.domain.errors import (
+    ReportConfigurationError,
+    StatementDefinitionError,
+)
+from accura.modules.reporting.domain.fiscal import prior_comparative
 from accura.modules.reporting.domain.presentation import gross_and_contra
 from accura.modules.reporting.domain.reports import ZERO, AccountSums, validate_range
 from accura.modules.reporting.domain.statement_results import (
@@ -41,6 +48,13 @@ from accura.modules.reporting.domain.statements import (
     unmapped_codes,
 )
 from accura.shared_kernel.clock import utc_now
+
+
+@dataclass(frozen=True)
+class _PeriodComputation:
+    amounts: dict[str, Decimal]
+    breakdowns: dict[str, tuple[Decimal, Decimal]]
+    unmapped: tuple[str, ...]
 
 
 class ManageStatements:
@@ -75,8 +89,24 @@ class ManageStatements:
         start_date: date,
         end_date: date,
         version: str = SYCEBUNOL_VERSION,
+        *,
+        fiscal_year_start: tuple[int, int] | None = None,
     ) -> FinancialStatement:
-        return self._generate(entity_id, StatementKind.BILAN, start_date, end_date, version)
+        """Generate the Bilan.
+
+        fiscal_year_start is the entity's (month, day). It is required only when
+        the entity has selected COMPARATIVE presentation; supplying it otherwise
+        is harmless. Passing it per call keeps EntityDirectory unchanged, so
+        existing adapters and test doubles remain valid.
+        """
+        return self._generate(
+            entity_id,
+            StatementKind.BILAN,
+            start_date,
+            end_date,
+            version,
+            fiscal_year_start=fiscal_year_start,
+        )
 
     def _generate(
         self,
@@ -85,15 +115,94 @@ class ManageStatements:
         start_date: date,
         end_date: date,
         version: str,
+        *,
+        fiscal_year_start: tuple[int, int] | None = None,
     ) -> FinancialStatement:
-        validate_range(start_date, end_date)
         definition = self._definitions.get(kind, version)
         if definition is None:
             raise StatementDefinitionError(
                 f"No {kind.value} definition version '{version}' is installed."
             )
-        sums = self._ledger.account_sums(entity_id, start_date, end_date)
         config = self._configuration.get(entity_id)
+        current = self._compute(entity_id, kind, definition, start_date, end_date, version, config)
+
+        presentation = (
+            config.bilan_presentation if kind is StatementKind.BILAN else BilanPresentation.STANDARD
+        )
+        prior: _PeriodComputation | None = None
+        prior_start: date | None = None
+        prior_end: date | None = None
+        if presentation is BilanPresentation.COMPARATIVE:
+            if fiscal_year_start is None:
+                raise ReportConfigurationError(
+                    "COMPARATIVE Bilan requires the entity's fiscal-year start month and day."
+                )
+            month, day = fiscal_year_start
+            prior_start, prior_end = prior_comparative(start_date, end_date, month, day)
+            prior = self._compute(
+                entity_id, kind, definition, prior_start, prior_end, version, config
+            )
+
+        lines: list[StatementLineResult] = []
+        for line in sorted(definition.lines, key=lambda item: item.position):
+            breakdown = current.breakdowns.get(line.ref)
+            prior_breakdown = prior.breakdowns.get(line.ref) if prior is not None else None
+            lines.append(
+                StatementLineResult(
+                    ref=line.ref,
+                    label=line.label,
+                    kind=line.kind,
+                    position=line.position,
+                    side=line.side,
+                    amount=current.amounts[line.ref],
+                    gross=breakdown[0] if breakdown is not None else None,
+                    contra=breakdown[1] if breakdown is not None else None,
+                    comparative_amount=prior.amounts[line.ref] if prior is not None else None,
+                    comparative_gross=(prior_breakdown[0] if prior_breakdown is not None else None),
+                    comparative_contra=(
+                        prior_breakdown[1] if prior_breakdown is not None else None
+                    ),
+                )
+            )
+
+        # An account unmapped in either period must be reported, not only the
+        # current one, or a comparative column could hide an unclassified balance.
+        unmapped = current.unmapped
+        if prior is not None:
+            unmapped = tuple(sorted(set(current.unmapped) | set(prior.unmapped)))
+
+        return FinancialStatement(
+            entity_id=entity_id,
+            kind=kind,
+            version=version,
+            currency_code=self._entities.currency_code(entity_id),
+            start_date=start_date,
+            end_date=end_date,
+            result_presentation=config.result_presentation,
+            lines=lines,
+            controls=self._controls(kind, current.amounts),
+            unmapped_codes=unmapped,
+            generated_at=utc_now(),
+            presentation=presentation,
+            comparative_start_date=prior_start,
+            comparative_end_date=prior_end,
+            comparative_controls=(
+                tuple(self._controls(kind, prior.amounts)) if prior is not None else ()
+            ),
+        )
+
+    def _compute(
+        self,
+        entity_id: str,
+        kind: StatementKind,
+        definition: StatementDefinition,
+        start_date: date,
+        end_date: date,
+        version: str,
+        config: EntityReportConfig,
+    ) -> _PeriodComputation:
+        validate_range(start_date, end_date)
+        sums = self._ledger.account_sums(entity_id, start_date, end_date)
 
         override: dict[str, Decimal] = {}
         if (
@@ -121,31 +230,10 @@ class ManageStatements:
         amounts, breakdowns = self._evaluate(
             definition, sums, kind, override, apportioned=apportioned
         )
-        lines = [
-            StatementLineResult(
-                ref=line.ref,
-                label=line.label,
-                kind=line.kind,
-                position=line.position,
-                side=line.side,
-                amount=amounts[line.ref],
-                gross=breakdowns[line.ref][0] if line.ref in breakdowns else None,
-                contra=breakdowns[line.ref][1] if line.ref in breakdowns else None,
-            )
-            for line in sorted(definition.lines, key=lambda item: item.position)
-        ]
-        return FinancialStatement(
-            entity_id=entity_id,
-            kind=kind,
-            version=version,
-            currency_code=self._entities.currency_code(entity_id),
-            start_date=start_date,
-            end_date=end_date,
-            result_presentation=config.result_presentation,
-            lines=lines,
-            controls=self._controls(kind, amounts),
-            unmapped_codes=self._unmapped(definition, sums, kind, absorbed),
-            generated_at=utc_now(),
+        return _PeriodComputation(
+            amounts=amounts,
+            breakdowns=breakdowns,
+            unmapped=self._unmapped(definition, sums, kind, absorbed),
         )
 
     def _evaluate(

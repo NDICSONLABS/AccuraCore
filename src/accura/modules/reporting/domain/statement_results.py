@@ -4,7 +4,10 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 
-from accura.modules.reporting.domain.configuration import ResultPresentation
+from accura.modules.reporting.domain.configuration import (
+    BilanPresentation,
+    ResultPresentation,
+)
 from accura.modules.reporting.domain.statements import (
     LineKind,
     StatementKind,
@@ -22,6 +25,9 @@ class StatementLineResult:
     amount: Decimal
     gross: Decimal | None = None
     contra: Decimal | None = None
+    comparative_amount: Decimal | None = None
+    comparative_gross: Decimal | None = None
+    comparative_contra: Decimal | None = None
 
 
 @dataclass(frozen=True)
@@ -46,3 +52,7 @@ class FinancialStatement:
     controls: list[StatementControl]
     unmapped_codes: tuple[str, ...]
     generated_at: datetime
+    presentation: BilanPresentation = BilanPresentation.STANDARD
+    comparative_start_date: date | None = None
+    comparative_end_date: date | None = None
+    comparative_controls: tuple[StatementControl, ...] = ()

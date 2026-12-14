@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Accura{% endblock %}</title>
+    <link rel="stylesheet" href="{{ request.static_url('accura:static/accura.css') }}">
+    <script src="{{ request.static_url('accura:static/accura.js') }}" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    {% block body %}{% endblock %}
+  </body>
+</html>

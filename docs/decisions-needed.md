@@ -261,3 +261,22 @@ FOR UPDATE SKIP LOCKED claim, unit and concurrency tests.
 Content stored in PostgreSQL TEXT; object storage is a later substitution.
 Retention 24h default; expiry clears content so expired downloads cannot leak.
 Runner and HTTP endpoints are the next increment.
+
+## D-08d — Tax presentation: RESOLVED as configurable
+
+Per-document setting with an organization-level default. Two modes:
+  NET_EXCLUSIVE — net line amounts, tax shown separately, gross total.
+  TAX_INCLUSIVE — tax-inclusive line amounts, tax portion and gross itemised
+                  in the tax summary.
+
+INVARIANT (product owner, explicit): the underlying net, tax and gross
+calculations are IDENTICAL in both modes. Presentation affects display only and
+must never change a posted amount or a ledger effect.
+
+Implemented: shared_kernel/tax_presentation.py. DocumentTaxSummary computes
+net_total/tax_total/gross_total without reading `presentation`; only display()
+branches on it. Unit tests assert the totals are equal across modes.
+
+NOT YET WIRED. Invoice/bill tax posting remains blocked on D-08a/D-08b
+confirmation by a qualified stakeholder and D-08c jurisdiction/rates. No rate is
+seeded and no compliance claim is made.

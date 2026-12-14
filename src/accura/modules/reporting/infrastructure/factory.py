@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from accura.modules.accounting.public import build_ledger_query_service
 from accura.modules.audit.public import AuditSink, RecordingAuditSink, SqlAlchemyAuditStore
 from accura.modules.reporting.application.manage_cash_flow import ManageCashFlow
+from accura.modules.reporting.application.manage_export_jobs import ManageExportJobs
 from accura.modules.reporting.application.manage_exports import ManageExports
 from accura.modules.reporting.application.manage_report_configuration import (
     ManageReportConfiguration,
@@ -24,6 +25,9 @@ from accura.modules.reporting.infrastructure.accounting_gateway import (
     AccountingLedgerSource,
 )
 from accura.modules.reporting.infrastructure.csv_export import CsvExportRenderer
+from accura.modules.reporting.infrastructure.sqlalchemy.export_job_repository import (
+    SqlAlchemyExportJobRepository,
+)
 from accura.modules.reporting.infrastructure.sqlalchemy.repositories import (
     SqlAlchemyEntityReportConfigRepository,
     SqlAlchemyStatementDefinitionRepository,
@@ -58,6 +62,7 @@ class ReportingUseCases:
     statements: ManageStatements
     cash_flow: ManageCashFlow
     exports: ManageExports
+    export_jobs: ManageExportJobs
 
 
 def build_reporting_use_cases(
@@ -76,13 +81,15 @@ def build_reporting_use_cases(
     )
     statements = ManageStatements(ledger, entities, definitions, configuration)
     cash_flow = ManageCashFlow(ledger, entities, configuration)
+    exports = ManageExports(reports, sink, CsvExportRenderer(), statements, cash_flow)
     return ReportingUseCases(
         reports=reports,
         statement_mapping=ManageStatementMapping(definitions),
         configuration=configuration,
         statements=statements,
         cash_flow=cash_flow,
-        exports=ManageExports(reports, sink, CsvExportRenderer(), statements, cash_flow),
+        exports=exports,
+        export_jobs=ManageExportJobs(SqlAlchemyExportJobRepository(session), exports, sink),
     )
 
 

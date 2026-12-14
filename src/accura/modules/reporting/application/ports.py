@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Protocol
 
 from accura.modules.accounting.public import JournalLineRecord
 from accura.modules.reporting.domain.configuration import EntityReportConfig
+from accura.modules.reporting.domain.export_jobs import ExportJob
 from accura.modules.reporting.domain.reports import (
     AccountSums,
     LedgerMovement,
@@ -47,6 +48,14 @@ class StatementDefinitionRepository(Protocol):
 class EntityReportConfigRepository(Protocol):
     def save(self, config: EntityReportConfig) -> None: ...
     def get(self, entity_id: str) -> EntityReportConfig | None: ...
+
+
+class ExportJobRepository(Protocol):
+    def save(self, job: ExportJob) -> None: ...
+    def get(self, entity_id: str, job_id: str) -> ExportJob | None: ...
+    def claim_next(self, now: datetime, entity_id: str | None = None) -> ExportJob | None: ...
+    def list_for_entity(self, entity_id: str) -> Sequence[ExportJob]: ...
+    def expired(self, now: datetime) -> Sequence[ExportJob]: ...
 
 
 class ExportRenderer(Protocol):

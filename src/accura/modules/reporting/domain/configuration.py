@@ -46,8 +46,21 @@ class ImpairmentApportionment(StrEnum):
     PRO_RATA_GROSS = "PRO_RATA_GROSS"
 
 
+class BilanPresentation(StrEnum):
+    """How many periods the Bilan presents.
+
+    STANDARD: one period. This is the default and preserves existing behaviour.
+    COMPARATIVE: current and prior periods. The prior period is derived from the
+        entity's fiscal-year settings by reporting/domain/fiscal.py.
+    """
+
+    STANDARD = "STANDARD"
+    COMPARATIVE = "COMPARATIVE"
+
+
 DEFAULT_RESULT_PRESENTATION = ResultPresentation.MAPPED_ACCOUNTS
 DEFAULT_IMPAIRMENT_APPORTIONMENT = ImpairmentApportionment.CODE_CATEGORY
+DEFAULT_BILAN_PRESENTATION = BilanPresentation.STANDARD
 
 
 @dataclass(frozen=True)
@@ -59,3 +72,4 @@ class EntityReportConfig:
     treasury_balance_prefixes: tuple[str, ...] = DEFAULT_TREASURY_BALANCE_PREFIXES
     cash_flow_rules: tuple[CashFlowRule, ...] = field(default_factory=tuple)
     impairment_apportionment: ImpairmentApportionment = DEFAULT_IMPAIRMENT_APPORTIONMENT
+    bilan_presentation: BilanPresentation = DEFAULT_BILAN_PRESENTATION

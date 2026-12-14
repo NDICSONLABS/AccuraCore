@@ -31,3 +31,9 @@ class ManageSuppliers:
 
     def list(self, entity_id: str) -> Sequence[Supplier]:
         return self._suppliers.list_by_entity(entity_id)
+
+    def count(self, entity_id: str) -> int:
+        return self._suppliers.count_by_entity(entity_id)
+
+    def list_page(self, entity_id: str, limit: int, offset: int) -> Sequence[Supplier]:
+        return self._suppliers.page_by_entity(entity_id, limit, offset)

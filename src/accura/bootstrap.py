@@ -24,9 +24,20 @@ def create_app(env_overrides: dict[str, Any] | None = None) -> Any:
     with Configurator(settings=config_settings) as config:
         config.registry.settings["accura.settings"] = settings
         config.include("pyramid_tm")
+        config.include("pyramid_jinja2")
+
+        # Renderer registration is a deferred action; the environment does not
+        # exist until commit, so it must not be touched here. Autoescape is
+        # verified behaviourally by test_entity_names_are_html_escaped, which
+        # renders a hostile entity name through the real template.
+        config.add_jinja2_renderer(".html")
+        config.add_jinja2_search_path("accura:ui/templates", name=".html")
+
+        config.add_static_view(name="static", path="accura:static", cache_max_age=3600)
 
         config.scan("accura.platform.web")
         config.scan("accura.modules")
+        config.scan("accura.ui")
 
         config.add_tween(
             _OBSERVABILITY_TWEEN,
@@ -36,6 +47,7 @@ def create_app(env_overrides: dict[str, Any] | None = None) -> Any:
         config.add_tween(_BODY_GUARD_TWEEN, under=EXCVIEW)
 
         register_routes(config)
+        config.include("accura.ui.routes")
         wire_services(config)
         return config.make_wsgi_app()
 

@@ -268,3 +268,9 @@ class ManageCreditNotes:
             {"credit_note_id": note.id, "entity_id": entity_id, "reversal_journal_id": reversal_id},
         )
         return note
+
+    def count(self, entity_id: str) -> int:
+        return self._credit_notes.count_by_entity(entity_id)
+
+    def list_page(self, entity_id: str, limit: int, offset: int) -> Sequence[CreditNote]:
+        return self._credit_notes.page_by_entity(entity_id, limit, offset)

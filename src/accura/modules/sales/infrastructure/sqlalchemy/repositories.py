@@ -70,6 +70,27 @@ class SqlAlchemyCustomerRepository:
             for m in self._s.execute(stmt).scalars()
         ]
 
+    def count_by_entity(self, entity_id: str) -> int:
+        stmt = (
+            sa.select(sa.func.count())
+            .select_from(CustomerModel)
+            .where(CustomerModel.entity_id == entity_id)
+        )
+        return int(self._s.execute(stmt).scalar_one())
+
+    def page_by_entity(self, entity_id: str, limit: int, offset: int) -> Sequence[Customer]:
+        stmt = (
+            sa.select(CustomerModel)
+            .where(CustomerModel.entity_id == entity_id)
+            .order_by(CustomerModel.name, CustomerModel.id)
+            .limit(limit)
+            .offset(offset)
+        )
+        return [
+            Customer(m.id, m.entity_id, m.name, m.email, m.is_active)
+            for m in self._s.execute(stmt).scalars()
+        ]
+
 
 class SqlAlchemyPostingConfigRepository:
     def __init__(self, session: Session) -> None:
@@ -158,57 +179,6 @@ class SqlAlchemyInvoiceRepository:
                 )
         self._flush_guarded()
 
-    # def save(self, invoice: Invoice) -> None:
-    #     m = self._s.get(InvoiceModel, invoice.id)
-    #     if m is None:
-    #         m = InvoiceModel(id=invoice.id)
-    #         self._s.add(m)
-    #     m.entity_id = invoice.entity_id
-    #     m.customer_id = invoice.customer_id
-    #     m.number = invoice.number
-    #     m.issue_date = invoice.issue_date
-    #     m.due_date = invoice.due_date
-    #     m.currency_code = invoice.currency_code
-    #     m.status = invoice.status.value
-    #     m.creator_user_id = invoice.creator_user_id
-    #     m.approved_by_user_id = invoice.approved_by_user_id
-    #     m.approved_at = invoice.approved_at
-    #     m.revenue_account_id = invoice.revenue_account_id
-    #     m.journal_id = invoice.journal_id
-    #     m.engine_reference = invoice.engine_reference
-    # for existing in list(m.lines):
-    #     self._s.delete(existing)
-    # try:
-    #     self._s.flush()
-    # except IntegrityError as exc:
-    #     raise ValidationError("An invoice with that number already exists.") from exc
-    # for line in invoice.lines:
-    #     self._s.add(
-    #         InvoiceLineModel(
-    #             id=generate_uuid(),
-    #             invoice_id=m.id,
-    #             description=line.description,
-    #             amount=line.amount,
-    #         )
-    #     )
-    # self._s.flush()
-    # current = sorted((line.description, line.amount) for line in m.lines)
-    # incoming = sorted((line.description, line.amount) for line in invoice.lines)
-    # if current != incoming:
-    #     for existing in list(m.lines):
-    #         self._s.delete(existing)
-    #     self._s.flush()
-    #     for line in invoice.lines:
-    #         self._s.add(
-    #             InvoiceLineModel(
-    #                 id=generate_uuid(),
-    #                 invoice_id=m.id,
-    #                 description=line.description,
-    #                 amount=line.amount,
-    #             )
-    #         )
-    # self._s.flush()
-
     def get(self, entity_id: str, invoice_id: str) -> Invoice | None:
         m = self._s.get(InvoiceModel, invoice_id)
         if m is None or m.entity_id != entity_id:
@@ -224,6 +194,24 @@ class SqlAlchemyInvoiceRepository:
 
     def list_by_entity(self, entity_id: str) -> Sequence[Invoice]:
         stmt = sa.select(InvoiceModel).where(InvoiceModel.entity_id == entity_id)
+        return [self._to_domain(m) for m in self._s.execute(stmt).scalars()]
+
+    def count_by_entity(self, entity_id: str) -> int:
+        stmt = (
+            sa.select(sa.func.count())
+            .select_from(InvoiceModel)
+            .where(InvoiceModel.entity_id == entity_id)
+        )
+        return int(self._s.execute(stmt).scalar_one())
+
+    def page_by_entity(self, entity_id: str, limit: int, offset: int) -> Sequence[Invoice]:
+        stmt = (
+            sa.select(InvoiceModel)
+            .where(InvoiceModel.entity_id == entity_id)
+            .order_by(InvoiceModel.number, InvoiceModel.id)
+            .limit(limit)
+            .offset(offset)
+        )
         return [self._to_domain(m) for m in self._s.execute(stmt).scalars()]
 
     def _flush_guarded(self) -> None:
@@ -313,6 +301,24 @@ class SqlAlchemyCreditNoteRepository:
 
     def list_by_entity(self, entity_id: str) -> Sequence[CreditNote]:
         stmt = sa.select(CreditNoteModel).where(CreditNoteModel.entity_id == entity_id)
+        return [self._to_domain(m) for m in self._s.execute(stmt).scalars()]
+
+    def count_by_entity(self, entity_id: str) -> int:
+        stmt = (
+            sa.select(sa.func.count())
+            .select_from(CreditNoteModel)
+            .where(CreditNoteModel.entity_id == entity_id)
+        )
+        return int(self._s.execute(stmt).scalar_one())
+
+    def page_by_entity(self, entity_id: str, limit: int, offset: int) -> Sequence[CreditNote]:
+        stmt = (
+            sa.select(CreditNoteModel)
+            .where(CreditNoteModel.entity_id == entity_id)
+            .order_by(CreditNoteModel.number, CreditNoteModel.id)
+            .limit(limit)
+            .offset(offset)
+        )
         return [self._to_domain(m) for m in self._s.execute(stmt).scalars()]
 
     def posted_total_for_invoice(self, entity_id: str, invoice_id: str) -> Decimal:
@@ -408,6 +414,24 @@ class SqlAlchemyReceiptRepository:
         stmt = sa.select(ReceiptModel).where(ReceiptModel.entity_id == entity_id)
         return [self._to_domain(m) for m in self._s.execute(stmt).scalars()]
 
+    def count_by_entity(self, entity_id: str) -> int:
+        stmt = (
+            sa.select(sa.func.count())
+            .select_from(ReceiptModel)
+            .where(ReceiptModel.entity_id == entity_id)
+        )
+        return int(self._s.execute(stmt).scalar_one())
+
+    def page_by_entity(self, entity_id: str, limit: int, offset: int) -> Sequence[Receipt]:
+        stmt = (
+            sa.select(ReceiptModel)
+            .where(ReceiptModel.entity_id == entity_id)
+            .order_by(ReceiptModel.number, ReceiptModel.id)
+            .limit(limit)
+            .offset(offset)
+        )
+        return [self._to_domain(m) for m in self._s.execute(stmt).scalars()]
+
 
 class SqlAlchemyReceiptAllocationRepository:
     def __init__(self, session: Session) -> None:
@@ -435,14 +459,6 @@ class SqlAlchemyReceiptAllocationRepository:
         )
         value = self._s.execute(stmt).scalar_one()
         return Decimal(str(value))
-
-    # def total_allocated(self, invoice_id: str) -> Decimal:
-    #     """All allocations, including draft receipts: they reserve the balance."""
-    #     stmt = sa.select(sa.func.coalesce(sa.func.sum(ReceiptAllocationModel.amount), 0)).where(
-    #         ReceiptAllocationModel.invoice_id == invoice_id
-    #     )
-    #     value = self._s.execute(stmt).scalar_one()
-    #     return Decimal(str(value))
 
     def list_for_receipt(self, receipt_id: str) -> Sequence[ReceiptAllocation]:
         stmt = sa.select(ReceiptAllocationModel).where(

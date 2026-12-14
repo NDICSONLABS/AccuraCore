@@ -66,6 +66,27 @@ class SqlAlchemySupplierRepository:
             for m in self._s.execute(stmt).scalars()
         ]
 
+    def count_by_entity(self, entity_id: str) -> int:
+        stmt = (
+            sa.select(sa.func.count())
+            .select_from(SupplierModel)
+            .where(SupplierModel.entity_id == entity_id)
+        )
+        return int(self._s.execute(stmt).scalar_one())
+
+    def page_by_entity(self, entity_id: str, limit: int, offset: int) -> Sequence[Supplier]:
+        stmt = (
+            sa.select(SupplierModel)
+            .where(SupplierModel.entity_id == entity_id)
+            .order_by(SupplierModel.name, SupplierModel.id)
+            .limit(limit)
+            .offset(offset)
+        )
+        return [
+            Supplier(m.id, m.entity_id, m.name, m.email, m.is_active)
+            for m in self._s.execute(stmt).scalars()
+        ]
+
 
 class SqlAlchemyPurchasingPostingConfigRepository:
     def __init__(self, session: Session) -> None:
@@ -179,6 +200,24 @@ class SqlAlchemyBillRepository:
         stmt = sa.select(BillModel).where(BillModel.entity_id == entity_id)
         return [self._to_domain(m) for m in self._s.execute(stmt).scalars()]
 
+    def count_by_entity(self, entity_id: str) -> int:
+        stmt = (
+            sa.select(sa.func.count())
+            .select_from(BillModel)
+            .where(BillModel.entity_id == entity_id)
+        )
+        return int(self._s.execute(stmt).scalar_one())
+
+    def page_by_entity(self, entity_id: str, limit: int, offset: int) -> Sequence[Bill]:
+        stmt = (
+            sa.select(BillModel)
+            .where(BillModel.entity_id == entity_id)
+            .order_by(BillModel.number, BillModel.id)
+            .limit(limit)
+            .offset(offset)
+        )
+        return [self._to_domain(m) for m in self._s.execute(stmt).scalars()]
+
 
 class SqlAlchemyDebitNoteRepository:
     def __init__(self, session: Session) -> None:
@@ -264,6 +303,24 @@ class SqlAlchemyDebitNoteRepository:
 
     def list_by_entity(self, entity_id: str) -> Sequence[DebitNote]:
         stmt = sa.select(DebitNoteModel).where(DebitNoteModel.entity_id == entity_id)
+        return [self._to_domain(m) for m in self._s.execute(stmt).scalars()]
+
+    def count_by_entity(self, entity_id: str) -> int:
+        stmt = (
+            sa.select(sa.func.count())
+            .select_from(DebitNoteModel)
+            .where(DebitNoteModel.entity_id == entity_id)
+        )
+        return int(self._s.execute(stmt).scalar_one())
+
+    def page_by_entity(self, entity_id: str, limit: int, offset: int) -> Sequence[DebitNote]:
+        stmt = (
+            sa.select(DebitNoteModel)
+            .where(DebitNoteModel.entity_id == entity_id)
+            .order_by(DebitNoteModel.number, DebitNoteModel.id)
+            .limit(limit)
+            .offset(offset)
+        )
         return [self._to_domain(m) for m in self._s.execute(stmt).scalars()]
 
     def posted_total_for_bill(self, entity_id: str, bill_id: str) -> Decimal:
@@ -360,6 +417,24 @@ class SqlAlchemyPaymentRepository:
         stmt = sa.select(PaymentModel).where(PaymentModel.entity_id == entity_id)
         return [self._to_domain(m) for m in self._s.execute(stmt).scalars()]
 
+    def count_by_entity(self, entity_id: str) -> int:
+        stmt = (
+            sa.select(sa.func.count())
+            .select_from(PaymentModel)
+            .where(PaymentModel.entity_id == entity_id)
+        )
+        return int(self._s.execute(stmt).scalar_one())
+
+    def page_by_entity(self, entity_id: str, limit: int, offset: int) -> Sequence[Payment]:
+        stmt = (
+            sa.select(PaymentModel)
+            .where(PaymentModel.entity_id == entity_id)
+            .order_by(PaymentModel.number, PaymentModel.id)
+            .limit(limit)
+            .offset(offset)
+        )
+        return [self._to_domain(m) for m in self._s.execute(stmt).scalars()]
+
 
 class SqlAlchemyPaymentAllocationRepository:
     def __init__(self, session: Session) -> None:
@@ -387,13 +462,6 @@ class SqlAlchemyPaymentAllocationRepository:
         )
         value = self._s.execute(stmt).scalar_one()
         return Decimal(str(value))
-
-    # def total_allocated(self, bill_id: str) -> Decimal:
-    #     stmt = sa.select(sa.func.coalesce(sa.func.sum(PaymentAllocationModel.amount), 0)).where(
-    #         PaymentAllocationModel.bill_id == bill_id
-    #     )
-    #     value = self._s.execute(stmt).scalar_one()
-    #     return Decimal(str(value))
 
     def list_for_payment(self, payment_id: str) -> Sequence[PaymentAllocation]:
         stmt = sa.select(PaymentAllocationModel).where(

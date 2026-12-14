@@ -16,3 +16,15 @@ this list to hide a warning from `accura.*` — fix the cause.
 
 Alembic's `path_separator` warning is **not** suppressed; it was resolved by configuration
 in `alembic.ini`.
+
+### webob.response — datetime.utcnow() in Expires header
+
+Trigger: `config.add_static_view(..., cache_max_age=3600)` sets `Response.expires`,
+which WebOb 1.8.11 computes with `datetime.utcnow()`.
+Surfaced by: tests/integration/test_ui_sign_in.py::test_stylesheet_is_served_with_correct_mimetype
+Owner: upstream (WebOb 1.8.11). Not fixable in application code.
+Exit condition: WebOb releases a version using timezone-aware datetimes in
+`Response.expires`. On upgrade, delete the `webob\.response` filter and re-run the
+gate; if no warning appears, the entry is closed.
+Not avoided by removing cache_max_age: that would drop static-asset caching to
+silence a log line.

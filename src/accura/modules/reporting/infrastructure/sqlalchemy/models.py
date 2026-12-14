@@ -7,6 +7,7 @@ from sqlalchemy import Boolean, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from accura.modules.reporting.domain.configuration import (
+    DEFAULT_BILAN_PRESENTATION,
     DEFAULT_IMPAIRMENT_APPORTIONMENT,
     DEFAULT_RESULT_PRESENTATION,
 )
@@ -60,4 +61,10 @@ class EntityReportConfigModel(TimestampMixin, Base):
     cash_flow_rules: Mapped[list[dict[str, Any]]] = mapped_column(sa.JSON, nullable=False)
     impairment_apportionment: Mapped[str] = mapped_column(
         String(24), nullable=False, default=DEFAULT_IMPAIRMENT_APPORTIONMENT.value
+    )
+    bilan_presentation: Mapped[str] = mapped_column(
+        String(24),
+        nullable=False,
+        default=DEFAULT_BILAN_PRESENTATION.value,
+        server_default=DEFAULT_BILAN_PRESENTATION.value,
     )

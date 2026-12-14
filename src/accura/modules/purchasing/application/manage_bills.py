@@ -201,3 +201,9 @@ class ManageBills:
 
     def list(self, entity_id: str) -> Sequence[Bill]:
         return self._bills.list_by_entity(entity_id)
+
+    def count(self, entity_id: str) -> int:
+        return self._bills.count_by_entity(entity_id)
+
+    def list_page(self, entity_id: str, limit: int, offset: int) -> Sequence[Bill]:
+        return self._bills.page_by_entity(entity_id, limit, offset)

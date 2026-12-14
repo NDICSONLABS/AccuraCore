@@ -1,0 +1,89 @@
+from __future__ import annotations
+
+import logging
+
+from sqlalchemy.orm import Session, sessionmaker
+
+from accura.config import load_settings
+from accura.modules.identity.public import SqlAlchemyUserDirectory
+from accura.modules.organization.public import (
+    OrganizationUseCases,
+    build_organization_use_cases,
+)
+from accura.modules.reporting.public import (
+    OrganizationEntityDirectory as ReportingEntityDirectory,
+)
+from accura.modules.reporting.public import ReportingUseCases, build_reporting_use_cases
+from accura.platform.database.session import (
+    build_engine,
+    build_session_factory,
+    session_scope,
+)
+
+logger = logging.getLogger(__name__)
+
+DEFAULT_BATCH_SIZE = 10
+
+
+class _CurrencySource:
+    def __init__(self, org: OrganizationUseCases) -> None:
+        self._org = org
+
+    def currency_for(self, entity_id: str) -> str | None:
+        return self._org.manage_entities.currency_for(entity_id)
+
+
+def _services(session: Session) -> ReportingUseCases:
+    org = build_organization_use_cases(session, SqlAlchemyUserDirectory(session))
+    return build_reporting_use_cases(session, ReportingEntityDirectory(_CurrencySource(org)))
+
+
+def drain(
+    factory: sessionmaker[Session],
+    limit: int = DEFAULT_BATCH_SIZE,
+    entity_id: str | None = None,
+) -> int:
+    """Process up to `limit` pending jobs. Returns the number completed.
+
+    A job that fails to produce is marked FAILED and the loop continues; one bad
+    job must not stall the queue. Expired downloads are purged at the end.
+    """
+    completed = 0
+    for _ in range(limit):
+        with session_scope(factory) as session:
+            job = _services(session).export_jobs.claim_next(entity_id)
+        if job is None:
+            break
+        try:
+            with session_scope(factory) as session:
+                content, row_count = _services(session).export_jobs.produce(job)
+        except Exception as exc:
+            logger.warning("Export job %s failed: %s", job.id, type(exc).__name__)
+            with session_scope(factory) as session:
+                _services(session).export_jobs.mark_failed(
+                    job.entity_id, job.id, type(exc).__name__, str(exc)
+                )
+            continue
+        with session_scope(factory) as session:
+            _services(session).export_jobs.complete(job.entity_id, job.id, content, row_count)
+        completed += 1
+
+    with session_scope(factory) as session:
+        _services(session).export_jobs.expire_due()
+    return completed
+
+
+def main() -> None:
+    """Console entry point: python -m accura.modules.reporting.infrastructure.export_runner"""
+    settings = load_settings()
+    engine = build_engine(settings)
+    try:
+        factory = build_session_factory(engine)
+        completed = drain(factory)
+        logger.info("Export runner completed %d job(s)", completed)
+    finally:
+        engine.dispose()
+
+
+if __name__ == "__main__":
+    main()

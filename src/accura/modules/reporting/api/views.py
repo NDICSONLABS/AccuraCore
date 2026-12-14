@@ -15,12 +15,14 @@ from accura.modules.reporting.domain.cash_flow import (
     CashFlowStatement,
 )
 from accura.modules.reporting.domain.configuration import (
+    BilanPresentation,
     ImpairmentApportionment,
     ResultPresentation,
 )
+from accura.modules.reporting.domain.export_jobs import ExportJob
 from accura.modules.reporting.domain.exports import ExportDocument
 from accura.modules.reporting.domain.reports import GeneralLedger, TrialBalance
-from accura.modules.reporting.domain.statement_results import FinancialStatement
+from accura.modules.reporting.domain.statement_results import FinancialStatement, StatementControl
 from accura.modules.reporting.domain.statements import SYCEBUNOL_VERSION
 from accura.modules.reporting.public import ReportingUseCases, install_sycebunol_definitions
 from accura.platform.security.helpers import authorize_entity, current_user_id, require_csrf
@@ -46,6 +48,21 @@ def _int_param(request: Request, name: str, default: int) -> int:
         return int(raw)
     except ValueError as exc:
         raise ValidationError(f"Query parameter '{name}' must be an integer.") from exc
+
+
+def _entity_fiscal_year_start(request: Request, entity_id: str) -> tuple[int, int] | None:
+    """Resolve fiscal-year settings server-side for comparative statements.
+
+    The route has already been authorized by authorize_entity. This helper only
+    reads configuration; it does not decide accounting treatment.
+    """
+    org_id = request.organization.manage_entities.org_for(entity_id)
+    if org_id is None:
+        return None
+    entity = request.organization.manage_entities.get(org_id, entity_id)
+    if entity is None:
+        return None
+    return (entity.fiscal_year_start_month, entity.fiscal_year_start_day)
 
 
 def _trial_balance_body(report: TrialBalance) -> dict[str, Any]:
@@ -187,6 +204,16 @@ def set_configuration(request: Request) -> dict[str, Any]:
     }
 
 
+def _control_body(control: StatementControl) -> dict[str, Any]:
+    return {
+        "code": control.code,
+        "label": control.label,
+        "passed": control.passed,
+        "left": str(control.left),
+        "right": str(control.right),
+    }
+
+
 def _statement_body(report: FinancialStatement) -> dict[str, Any]:
     return {
         "entity_id": report.entity_id,
@@ -196,6 +223,17 @@ def _statement_body(report: FinancialStatement) -> dict[str, Any]:
         "start_date": report.start_date.isoformat(),
         "end_date": report.end_date.isoformat(),
         "result_presentation": report.result_presentation.value,
+        "presentation": report.presentation.value,
+        "comparative_start_date": (
+            report.comparative_start_date.isoformat()
+            if report.comparative_start_date is not None
+            else None
+        ),
+        "comparative_end_date": (
+            report.comparative_end_date.isoformat()
+            if report.comparative_end_date is not None
+            else None
+        ),
         "generated_at": report.generated_at.isoformat(),
         "lines": [
             {
@@ -207,19 +245,20 @@ def _statement_body(report: FinancialStatement) -> dict[str, Any]:
                 "gross": str(line.gross) if line.gross is not None else None,
                 "contra": str(line.contra) if line.contra is not None else None,
                 "amount": str(line.amount),
+                "comparative_gross": (
+                    str(line.comparative_gross) if line.comparative_gross is not None else None
+                ),
+                "comparative_contra": (
+                    str(line.comparative_contra) if line.comparative_contra is not None else None
+                ),
+                "comparative_amount": (
+                    str(line.comparative_amount) if line.comparative_amount is not None else None
+                ),
             }
             for line in report.lines
         ],
-        "controls": [
-            {
-                "code": control.code,
-                "label": control.label,
-                "passed": control.passed,
-                "left": str(control.left),
-                "right": str(control.right),
-            }
-            for control in report.controls
-        ],
+        "controls": [_control_body(control) for control in report.controls],
+        "comparative_controls": [_control_body(control) for control in report.comparative_controls],
         "unmapped_codes": list(report.unmapped_codes),
     }
 
@@ -265,6 +304,7 @@ def bilan(request: Request) -> dict[str, Any]:
         _date_param(request, "start_date"),
         _date_param(request, "end_date"),
         version,
+        fiscal_year_start=_entity_fiscal_year_start(request, entity_id),
     )
     return _statement_body(report)
 
@@ -499,6 +539,7 @@ def export_bilan(request: Request) -> Response:
         _date_param(request, "end_date"),
         current_user_id(request),
         request.params.get("version", SYCEBUNOL_VERSION),
+        fiscal_year_start=_entity_fiscal_year_start(request, entity_id),
     )
     return _export_response(request, document)
 
@@ -566,3 +607,92 @@ def set_impairment_configuration(request: Request) -> dict[str, Any]:
         "entity_id": config.entity_id,
         "impairment_apportionment": config.impairment_apportionment.value,
     }
+
+
+@view_config(
+    route_name="reporting.bilan_presentation",
+    request_method="GET",
+    renderer="json",
+)
+def get_bilan_presentation(request: Request) -> dict[str, Any]:
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.REPORTS_VIEW, entity_id)
+    services: ReportingUseCases = request.reporting
+    config = services.configuration.get(entity_id)
+    return {
+        "entity_id": config.entity_id,
+        "bilan_presentation": config.bilan_presentation.value,
+    }
+
+
+@view_config(
+    route_name="reporting.bilan_presentation",
+    request_method="POST",
+    renderer="json",
+)
+def set_bilan_presentation(request: Request) -> dict[str, Any]:
+    require_csrf(request)
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.ENTITY_MANAGE, entity_id)
+    services: ReportingUseCases = request.reporting
+    raw = json_object(request).get("bilan_presentation", BilanPresentation.STANDARD.value)
+    config = services.configuration.set_bilan_presentation(entity_id, str(raw))
+    return {
+        "entity_id": config.entity_id,
+        "bilan_presentation": config.bilan_presentation.value,
+    }
+
+
+def _export_job_body(job: ExportJob) -> dict[str, Any]:
+    return {
+        "id": job.id,
+        "kind": job.kind.value,
+        "status": job.status.value,
+        "parameters": dict(job.parameters),
+        "created_at": job.created_at.isoformat(),
+        "started_at": job.started_at.isoformat() if job.started_at else None,
+        "finished_at": job.finished_at.isoformat() if job.finished_at else None,
+        "expires_at": job.expires_at.isoformat() if job.expires_at else None,
+        "row_count": job.row_count,
+        "error_code": job.error_code,
+        "error_message": job.error_message,
+    }
+
+
+@view_config(route_name="reporting.export_jobs", request_method="POST", renderer="json")
+def enqueue_export_job(request: Request) -> dict[str, Any]:
+    require_csrf(request)
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.REPORTS_EXPORT, entity_id)
+    services: ReportingUseCases = request.reporting
+    data = json_object(request)
+    raw_parameters = data.get("parameters", {})
+    if not isinstance(raw_parameters, dict):
+        raise ValidationError("'parameters' must be an object.")
+    job = services.export_jobs.enqueue(
+        entity_id,
+        str(data["kind"]),
+        {str(k): str(v) for k, v in raw_parameters.items()},
+        current_user_id(request),
+    )
+    request.response.status_code = 202
+    return _export_job_body(job)
+
+
+@view_config(route_name="reporting.export_jobs", request_method="GET", renderer="json")
+def list_export_jobs(request: Request) -> dict[str, Any]:
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.REPORTS_VIEW, entity_id)
+    services: ReportingUseCases = request.reporting
+    return {"jobs": [_export_job_body(job) for job in services.export_jobs.list(entity_id)]}
+
+
+@view_config(route_name="reporting.export_job", request_method="GET", renderer="json")
+def get_export_job(request: Request) -> dict[str, Any]:
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.REPORTS_VIEW, entity_id)
+    services: ReportingUseCases = request.reporting
+    job = services.export_jobs.get(entity_id, request.matchdict["job_id"])
+    if job is None:
+        raise ValidationError("Export job not found in this entity.")
+    return _export_job_body(job)

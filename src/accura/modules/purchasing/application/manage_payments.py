@@ -306,3 +306,9 @@ class ManagePayments:
             {"payment_id": payment.id, "entity_id": entity_id, "reversal_journal_id": reversal_id},
         )
         return payment
+
+    def count(self, entity_id: str) -> int:
+        return self._payments.count_by_entity(entity_id)
+
+    def list_page(self, entity_id: str, limit: int, offset: int) -> Sequence[Payment]:
+        return self._payments.page_by_entity(entity_id, limit, offset)

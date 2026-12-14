@@ -6,9 +6,9 @@ from enum import StrEnum
 
 MAX_EXPORT_ROWS = 10_000
 
-# Bumped to 2 when the Bilan/CR statement export gained gross and contra columns.
+# Bumped to 3 when statement exports gained comparative period columns.
 # Any change to a header tuple below is a contract change and must bump this.
-EXPORT_SCHEMA_VERSION = "2"
+EXPORT_SCHEMA_VERSION = "3"
 
 TRIAL_BALANCE_EXPORT_HEADERS = (
     "account_code",
@@ -40,6 +40,9 @@ STATEMENT_EXPORT_HEADERS = (
     "gross",
     "contra",
     "amount",
+    "comparative_gross",
+    "comparative_contra",
+    "comparative_amount",
 )
 
 CASH_FLOW_EXPORT_HEADERS = ("ref", "label", "amount")
