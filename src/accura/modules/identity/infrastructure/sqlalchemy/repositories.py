@@ -6,6 +6,7 @@ import sqlalchemy as sa
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
+from accura.modules.identity.domain.preferences import UserPreferences
 from accura.modules.identity.domain.session import SessionRecord
 from accura.modules.identity.domain.user import User
 from accura.modules.identity.infrastructure.sqlalchemy.models import (
@@ -13,8 +14,10 @@ from accura.modules.identity.infrastructure.sqlalchemy.models import (
     SessionModel,
     ThrottleModel,
     UserModel,
+    UserPreferenceModel,
 )
 from accura.shared_kernel.clock import utc_now
+from accura.shared_kernel.i18n import Locale
 
 
 def _to_user(m: UserModel) -> User:
@@ -164,3 +167,22 @@ class SqlAlchemyUserDirectory:
 
     def exists(self, user_id: str) -> bool:
         return self._s.get(UserModel, user_id) is not None
+
+
+class SqlAlchemyUserPreferencesStore:
+    def __init__(self, session: Session) -> None:
+        self._s = session
+
+    def get(self, user_id: str) -> UserPreferences | None:
+        m = self._s.get(UserPreferenceModel, user_id)
+        if m is None:
+            return None
+        return UserPreferences(user_id=m.user_id, locale=Locale(m.locale))
+
+    def save(self, preferences: UserPreferences) -> None:
+        m = self._s.get(UserPreferenceModel, preferences.user_id)
+        if m is None:
+            m = UserPreferenceModel(user_id=preferences.user_id)
+            self._s.add(m)
+        m.locale = preferences.locale.value
+        self._s.flush()

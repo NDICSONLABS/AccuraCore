@@ -54,6 +54,9 @@ from accura.modules.accounting.infrastructure.factory import (
     build_chart_use_case,
     build_ledger_query_service,
 )
+from accura.modules.accounting.infrastructure.python_accounting.harness import (
+    ensure_reporting_period,
+)
 from accura.modules.accounting.infrastructure.python_accounting.schema import (
     ensure_engine_schema,
 )
@@ -87,6 +90,7 @@ __all__ = [
     "UnbalancedJournalError",
     "build_accounting_use_cases",
     "ensure_engine_schema",
+    "ensure_reporting_period",
     "ReversalResult",
     "AccountActivity",
     "AccountIdentity",

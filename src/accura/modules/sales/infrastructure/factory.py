@@ -10,11 +10,15 @@ from accura.modules.audit.public import AuditSink
 from accura.modules.sales.application.manage_credit_notes import ManageCreditNotes
 from accura.modules.sales.application.manage_customers import ManageCustomers
 from accura.modules.sales.application.manage_invoices import ManageInvoices
+from accura.modules.sales.application.manage_outstanding import ManageSalesOutstanding
 from accura.modules.sales.application.manage_posting_config import ManagePostingConfig
 from accura.modules.sales.application.manage_receipts import ManageReceipts
 from accura.modules.sales.application.ports import AccountDirectory, EntitySettings
 from accura.modules.sales.infrastructure.accounting_gateway import (
     AccountingLedgerGateway,
+)
+from accura.modules.sales.infrastructure.sqlalchemy.outstanding_repository import (
+    SqlAlchemySalesOutstandingRepository,
 )
 from accura.modules.sales.infrastructure.sqlalchemy.repositories import (
     SqlAlchemyCreditNoteRepository,
@@ -67,6 +71,7 @@ class SalesUseCases:
     posting_config: ManagePostingConfig
     credit_notes: ManageCreditNotes
     receipts: ManageReceipts
+    outstanding: ManageSalesOutstanding
 
 
 def build_sales_use_cases(
@@ -126,4 +131,5 @@ def build_sales_use_cases(
             outbox,
             numbering=numbering,
         ),
+        outstanding=ManageSalesOutstanding(SqlAlchemySalesOutstandingRepository(session)),
     )

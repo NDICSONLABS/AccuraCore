@@ -9,6 +9,7 @@ from accura.composition.routes import register_routes
 from accura.composition.services import wire_services
 from accura.config import load_settings
 from accura.platform.observability.logging import setup_logging
+from accura.platform.web.i18n import locale_negotiator
 
 _OBSERVABILITY_TWEEN = "accura.platform.web.tweens.observability_tween_factory"
 _BODY_GUARD_TWEEN = "accura.platform.web.tweens.body_guard_tween_factory"
@@ -28,10 +29,12 @@ def create_app(env_overrides: dict[str, Any] | None = None) -> Any:
 
         # Renderer registration is a deferred action; the environment does not
         # exist until commit, so it must not be touched here. Autoescape is
-        # verified behaviourally by test_entity_names_are_html_escaped, which
-        # renders a hostile entity name through the real template.
+        # verified behaviourally by test_entity_names_are_html_escaped.
         config.add_jinja2_renderer(".html")
         config.add_jinja2_search_path("accura:ui/templates", name=".html")
+
+        config.set_locale_negotiator(locale_negotiator)
+        config.add_translation_dirs("accura:locale")
 
         config.add_static_view(name="static", path="accura:static", cache_max_age=3600)
 

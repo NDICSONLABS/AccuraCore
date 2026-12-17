@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, time
 
 from python_accounting.models import Account as PAAccount
 from python_accounting.models import Currency, LineItem
@@ -25,6 +25,14 @@ _TYPE_MAP = {
     AccountType.INCOME: "OPERATING_REVENUE",
     AccountType.EXPENSE: "OPERATING_EXPENSE",
 }
+
+# The engine rejects a transaction whose timestamp equals the reporting period
+# interval start (midnight on the first day of the fiscal year). Application
+# reports query JournalModel.date, a DATE column, and never read this intraday
+# timestamp. Noon keeps the journal's date unchanged while avoiding the exact
+# period-start collision. Engine period resolution uses only month/year, so the
+# time component cannot change which engine period receives the transaction.
+POSTING_TIME = time(12, 0)
 
 
 def _engine_account_type(account_type: AccountType) -> object:
@@ -81,7 +89,7 @@ class PythonAccountingGateway:
             with engine_work(session, journal.entity_id) as acc:
                 main_line = journal.lines[0]
                 main_amount = main_line.debit if main_line.debit > 0 else main_line.credit
-                when = datetime.combine(journal.date, datetime.min.time())
+                when = datetime.combine(journal.date, POSTING_TIME)
                 entry = JournalEntry(
                     narration=journal.narration,
                     transaction_date=when,

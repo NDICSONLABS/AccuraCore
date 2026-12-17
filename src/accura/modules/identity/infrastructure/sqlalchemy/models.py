@@ -8,6 +8,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from accura.platform.database.base import Base, TimestampMixin
 from accura.platform.database.types import UtcDateTime
+from accura.shared_kernel.i18n import DEFAULT_LOCALE
 
 
 class UserModel(TimestampMixin, Base):
@@ -41,3 +42,16 @@ class ThrottleModel(Base):
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     window_start: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
     count: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
+
+
+class UserPreferenceModel(TimestampMixin, Base):
+    """Absent row means defaults, mirroring entity_report_config."""
+
+    __tablename__ = "user_preferences"
+    user_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    locale: Mapped[str] = mapped_column(
+        String(8),
+        nullable=False,
+        default=DEFAULT_LOCALE.value,
+        server_default=DEFAULT_LOCALE.value,
+    )

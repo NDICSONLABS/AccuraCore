@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · Accura{% endblock %}
+{% block body %}
+<main id="main" class="main">
+  <div class="state">
+    <div class="state__title">{{ title }}</div>
+    <p>{{ message }}</p>
+    <p class="context-line">{{ status }}</p>
+  </div>
+</main>
+{% endblock %}

@@ -30,6 +30,9 @@ _REQUIRED: dict[ExportKind, tuple[str, ...]] = {
     ExportKind.TABLEAU_FLUX: ("start_date", "end_date"),
 }
 
+FISCAL_MONTH_KEY = "fiscal_year_start_month"
+FISCAL_DAY_KEY = "fiscal_year_start_day"
+
 
 def validate_parameters(kind: ExportKind, parameters: dict[str, str]) -> None:
     """Fail at enqueue, not hours later inside a worker."""
@@ -45,6 +48,27 @@ def validate_parameters(kind: ExportKind, parameters: dict[str, str]) -> None:
         str(parameters["end_date"])
     ):
         raise ValidationError("start_date must not be after end_date.")
+
+
+def fiscal_from_parameters(parameters: dict[str, str]) -> tuple[int, int] | None:
+    """Read server-populated fiscal-year settings from a job's parameters.
+
+    A half-supplied pair is rejected rather than silently ignored: ignoring it
+    would turn a configuration fault into a confusing COMPARATIVE error later.
+    Range validation is left to the fiscal domain, which owns that rule.
+    """
+    raw_month = parameters.get(FISCAL_MONTH_KEY)
+    raw_day = parameters.get(FISCAL_DAY_KEY)
+    if raw_month is None and raw_day is None:
+        return None
+    if raw_month is None or raw_day is None:
+        raise ValidationError(
+            f"'{FISCAL_MONTH_KEY}' and '{FISCAL_DAY_KEY}' must be supplied together."
+        )
+    try:
+        return (int(raw_month), int(raw_day))
+    except ValueError as exc:
+        raise ValidationError("Fiscal-year start parameters must be integers.") from exc
 
 
 class ManageExportJobs:
@@ -79,6 +103,8 @@ class ManageExportJobs:
             raise ValidationError(f"Unknown export kind '{kind}'.") from exc
         cleaned = {str(k): str(v).strip() for k, v in parameters.items()}
         validate_parameters(parsed_kind, cleaned)
+        if parsed_kind is ExportKind.BILAN:
+            fiscal_from_parameters(cleaned)
         job = ExportJob(
             id=generate_uuid(),
             entity_id=entity_id,
@@ -127,7 +153,14 @@ class ManageExportJobs:
                 max_rows=ASYNC_MAX_EXPORT_ROWS,
             )
         elif job.kind is ExportKind.BILAN:
-            document = self._exports.export_bilan(job.entity_id, start, end, actor, version)
+            document = self._exports.export_bilan(
+                job.entity_id,
+                start,
+                end,
+                actor,
+                version,
+                fiscal_year_start=fiscal_from_parameters(p),
+            )
         elif job.kind is ExportKind.COMPTE_RESULTAT:
             document = self._exports.export_compte_resultat(
                 job.entity_id, start, end, actor, version

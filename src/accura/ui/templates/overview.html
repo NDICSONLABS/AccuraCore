@@ -1,0 +1,93 @@
+{% extends "base_workspace.html" %}
+{% block title %}{{ _("Overview") }} · {{ entity.name }} · Accura{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-header__titles">
+    <div class="breadcrumbs">{{ entity.name }}</div>
+    <h1>{{ _("Overview") }}</h1>
+  </div>
+</div>
+
+<p class="context-line">
+  {{ _("Jurisdiction") }} {{ entity.jurisdiction }} ·
+  {{ _("Framework") }} {{ entity.reporting_framework }} ·
+  {{ _("Fiscal year starts") }} {{ "%02d-%02d"|format(entity.fiscal_year_start_month,
+                                                    entity.fiscal_year_start_day) }}
+</p>
+
+<div class="grid">
+  <section class="panel">
+    <h2 class="panel__title">{{ _("Receivables outstanding") }}</h2>
+    {% if show_receivables %}
+    <div class="metric__value amount">{{ receivables }}</div>
+    <div class="metric__meta">
+      {{ _("Posted invoices less posted credit notes and reserved receipts.") }}
+    </div>
+    {% else %}
+    <div class="notice notice--info">
+      <div class="notice__title">{{ _("Not visible") }}</div>
+      {{ _("Your role does not include sales access for this entity.") }}
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <h2 class="panel__title">{{ _("Payables outstanding") }}</h2>
+    {% if show_payables %}
+    <div class="metric__value amount">{{ payables }}</div>
+    <div class="metric__meta">
+      {{ _("Posted bills less posted debit notes and reserved payments.") }}
+    </div>
+    {% else %}
+    <div class="notice notice--info">
+      <div class="notice__title">{{ _("Not visible") }}</div>
+      {{ _("Your role does not include purchasing access for this entity.") }}
+    </div>
+    {% endif %}
+  </section>
+</div>
+
+<section class="panel">
+  <h2 class="panel__title">{{ _("Accounting periods") }}</h2>
+  {% if periods %}
+  <div class="table-wrap">
+    <table class="data">
+      <caption>{{ _("Periods defined for this entity") }}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{{ _("Period") }}</th>
+          <th scope="col">{{ _("Start") }}</th>
+          <th scope="col">{{ _("End") }}</th>
+          <th scope="col">{{ _("Status") }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for period in periods %}
+        <tr>
+          <td>{{ period.name }}</td>
+          <td>{{ period.start_date.isoformat() }}</td>
+          <td>{{ period.end_date.isoformat() }}</td>
+          <td>
+            {% if period.status.value == "OPEN" %}
+            <span class="badge badge--posted">{{ _("Open") }}</span>
+            {% elif period.status.value == "CLOSED" %}
+            <span class="badge badge--closed">{{ _("Closed") }}</span>
+            {% elif period.status.value == "LOCKED" %}
+            <span class="badge badge--immutable">{{ _("Locked") }}</span>
+            {% else %}
+            <span class="badge badge--draft">{{ _("Draft") }}</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="state">
+    <div class="state__title">{{ _("No accounting periods") }}</div>
+    <p>{{ _("Create a period before posting transactions.") }}</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

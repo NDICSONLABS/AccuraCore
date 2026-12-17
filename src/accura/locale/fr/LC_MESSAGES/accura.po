@@ -1,0 +1,187 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: accura 0.1.0\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgid "Skip to content"
+msgstr "Aller au contenu"
+
+msgid "Sign in"
+msgstr "Se connecter"
+
+msgid "Sign out"
+msgstr "Se déconnecter"
+
+msgid "Cannot sign in"
+msgstr "Connexion impossible"
+
+msgid "Email"
+msgstr "Adresse e-mail"
+
+msgid "Password"
+msgstr "Mot de passe"
+
+msgid "Enter your email and password."
+msgstr "Saisissez votre adresse e-mail et votre mot de passe."
+
+msgid "Too many attempts. Wait before trying again."
+msgstr "Trop de tentatives. Veuillez patienter avant de réessayer."
+
+msgid "Email or password is incorrect."
+msgstr "Adresse e-mail ou mot de passe incorrect."
+
+msgid "Choose a legal entity"
+msgstr "Choisir une entité juridique"
+
+msgid ""
+"Every financial record belongs to one legal entity. Screens open in the "
+"entity you choose."
+msgstr ""
+"Chaque écriture financière appartient à une seule entité juridique. Les "
+"écrans s'ouvrent dans l'entité choisie."
+
+msgid "No entities available"
+msgstr "Aucune entité disponible"
+
+msgid ""
+"Your account has no organization with financial view access. Ask an "
+"administrator to grant you a role."
+msgstr ""
+"Votre compte n'appartient à aucune organisation avec accès financier. "
+"Demandez à un administrateur de vous attribuer un rôle."
+
+msgid "Legal entities in this organization"
+msgstr "Entités juridiques de cette organisation"
+
+msgid "This organization has no legal entities yet."
+msgstr "Cette organisation n'a pas encore d'entité juridique."
+
+msgid "Entity"
+msgstr "Entité"
+
+msgid "Jurisdiction"
+msgstr "Juridiction"
+
+msgid "Framework"
+msgstr "Référentiel"
+
+msgid "Currency"
+msgstr "Devise"
+
+msgid "Fiscal year starts"
+msgstr "Début de l'exercice"
+
+msgid "Workspace"
+msgstr "Espace de travail"
+
+msgid "Overview"
+msgstr "Vue d'ensemble"
+
+msgid "Change entity"
+msgstr "Changer d'entité"
+
+msgid "Receivables outstanding"
+msgstr "Créances clients restant dues"
+
+msgid "Payables outstanding"
+msgstr "Dettes fournisseurs restant dues"
+
+msgid ""
+"Posted invoices less posted credit notes and reserved receipts."
+msgstr ""
+"Factures clients comptabilisées moins les avoirs comptabilisés et les "
+"règlements réservés."
+
+msgid ""
+"Posted bills less posted debit notes and reserved payments."
+msgstr ""
+"Factures fournisseurs comptabilisées moins les notes de débit "
+"comptabilisées et les paiements réservés."
+
+msgid "Not visible"
+msgstr "Non visible"
+
+msgid "Your role does not include sales access for this entity."
+msgstr "Votre rôle ne comprend pas l'accès aux ventes pour cette entité."
+
+msgid "Your role does not include purchasing access for this entity."
+msgstr "Votre rôle ne comprend pas l'accès aux achats pour cette entité."
+
+msgid "Accounting periods"
+msgstr "Périodes comptables"
+
+msgid "Periods defined for this entity"
+msgstr "Périodes définies pour cette entité"
+
+msgid "Period"
+msgstr "Période"
+
+msgid "Start"
+msgstr "Début"
+
+msgid "End"
+msgstr "Fin"
+
+msgid "Status"
+msgstr "Statut"
+
+msgid "Open"
+msgstr "Ouverte"
+
+msgid "Closed"
+msgstr "Clôturée"
+
+msgid "Locked"
+msgstr "Verrouillée"
+
+msgid "Draft"
+msgstr "Brouillon"
+
+msgid "No accounting periods"
+msgstr "Aucune période comptable"
+
+msgid "Create a period before posting transactions."
+msgstr "Créez une période avant de comptabiliser des opérations."
+
+msgid "Account"
+msgstr "Compte"
+
+msgid "Settings"
+msgstr "Paramètres"
+
+msgid "Language"
+msgstr "Langue"
+
+msgid "Choose the language for the interface."
+msgstr "Choisissez la langue de l'interface."
+
+msgid "Language names are shown in their own language."
+msgstr "Les noms de langue sont affichés dans leur propre langue."
+
+msgid "Save"
+msgstr "Enregistrer"
+
+msgid "Your language preference has been saved."
+msgstr "Votre préférence de langue a été enregistrée."
+
+msgid "Select a supported language."
+msgstr "Sélectionnez une langue prise en charge."
+
+msgid "Not found"
+msgstr "Introuvable"
+
+msgid "The requested page does not exist."
+msgstr "La page demandée n'existe pas."
+
+msgid "Access denied"
+msgstr "Accès refusé"
+
+msgid "You do not have permission to view this entity."
+msgstr "Vous n'avez pas l'autorisation de consulter cette entité."
+
+msgid "Your session could not be verified. Sign in again."
+msgstr "Votre session n'a pas pu être vérifiée. Reconnectez-vous."

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
+from accura.modules.identity.domain.preferences import UserPreferences
 from accura.modules.identity.domain.session import SessionRecord
 from accura.modules.identity.domain.user import User
 
@@ -49,3 +50,8 @@ class IdentityPorts:
     resets: ResetStore
     throttle: ThrottleStore
     hasher: PasswordHasher
+
+
+class UserPreferencesStore(Protocol):
+    def get(self, user_id: str) -> UserPreferences | None: ...
+    def save(self, preferences: UserPreferences) -> None: ...

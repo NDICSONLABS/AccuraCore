@@ -1,0 +1,40 @@
+{% extends "base_account.html" %}
+{% block title %}{{ _("Settings") }} · Accura{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-header__titles">
+    <h1>{{ _("Settings") }}</h1>
+  </div>
+</div>
+
+{% if saved %}
+<div class="notice notice--ok" role="status">
+  {{ _("Your language preference has been saved.") }}
+</div>
+{% endif %}
+{% if error %}
+<div class="notice notice--error" role="alert">{{ error }}</div>
+{% endif %}
+
+<section class="panel">
+  <h2 class="panel__title">{{ _("Language") }}</h2>
+  <p class="context-line">{{ _("Choose the language for the interface.") }}</p>
+  <form method="post" action="{{ request.route_url('ui.settings') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="field">
+      <label for="locale">{{ _("Language") }}</label>
+      <select id="locale" name="locale">
+        {% for value, name in locale_options %}
+        <option value="{{ value }}" {% if value == locale %}selected{% endif %}>{{ name }}</option>
+        {% endfor %}
+      </select>
+      <div class="field__hint">
+        {{ _("Language names are shown in their own language.") }}
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn--primary" type="submit">{{ _("Save") }}</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

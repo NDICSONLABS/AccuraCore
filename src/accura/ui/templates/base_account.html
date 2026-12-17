@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="shell">
+  <div class="shell__brand">Accura</div>
+  <header class="topbar">
+    <div class="topbar__context"><strong>{{ _("Account") }}</strong></div>
+    <div class="topbar__spacer"></div>
+    <form method="post" action="{{ request.route_url('ui.sign_out') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn btn--quiet" type="submit">{{ _("Sign out") }}</button>
+    </form>
+  </header>
+  <nav class="nav" aria-label="{{ _('Account') }}">
+    <div class="nav__group">
+      <div class="nav__heading">{{ _("Account") }}</div>
+      <ul class="nav__list">
+        <li>
+          <a class="nav__link" aria-current="page"
+             href="{{ request.route_url('ui.settings') }}">{{ _("Settings") }}</a>
+        </li>
+        <li>
+          <a class="nav__link" href="{{ request.route_url('ui.context') }}">{{ _("Change entity") }}</a>
+        </li>
+      </ul>
+    </div>
+  </nav>
+  <main id="main" class="main">
+    {% block content %}{% endblock %}
+  </main>
+</div>
+{% endblock %}

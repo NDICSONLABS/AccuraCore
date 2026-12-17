@@ -20,7 +20,7 @@ from accura.modules.reporting.domain.configuration import (
     ResultPresentation,
 )
 from accura.modules.reporting.domain.export_jobs import ExportJob
-from accura.modules.reporting.domain.exports import ExportDocument
+from accura.modules.reporting.domain.exports import ExportDocument, ExportKind
 from accura.modules.reporting.domain.reports import GeneralLedger, TrialBalance
 from accura.modules.reporting.domain.statement_results import FinancialStatement, StatementControl
 from accura.modules.reporting.domain.statements import SYCEBUNOL_VERSION
@@ -669,10 +669,23 @@ def enqueue_export_job(request: Request) -> dict[str, Any]:
     raw_parameters = data.get("parameters", {})
     if not isinstance(raw_parameters, dict):
         raise ValidationError("'parameters' must be an object.")
+    parameters = {str(k): str(v) for k, v in raw_parameters.items()}
+    kind = str(data["kind"]).strip().upper()
+
+    # Fiscal-year settings are server-derived. Client-supplied values are
+    # discarded so a caller cannot shift the comparative period.
+    parameters.pop("fiscal_year_start_month", None)
+    parameters.pop("fiscal_year_start_day", None)
+    if kind == ExportKind.BILAN.value:
+        fiscal = _entity_fiscal_year_start(request, entity_id)
+        if fiscal is not None:
+            parameters["fiscal_year_start_month"] = str(fiscal[0])
+            parameters["fiscal_year_start_day"] = str(fiscal[1])
+
     job = services.export_jobs.enqueue(
         entity_id,
-        str(data["kind"]),
-        {str(k): str(v) for k, v in raw_parameters.items()},
+        kind,
+        parameters,
         current_user_id(request),
     )
     request.response.status_code = 202

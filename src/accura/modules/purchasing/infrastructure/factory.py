@@ -9,6 +9,9 @@ from accura.modules.accounting.public import PostJournalOnBehalf
 from accura.modules.audit.public import AuditSink
 from accura.modules.purchasing.application.manage_bills import ManageBills
 from accura.modules.purchasing.application.manage_debit_notes import ManageDebitNotes
+from accura.modules.purchasing.application.manage_outstanding import (
+    ManagePurchasingOutstanding,
+)
 from accura.modules.purchasing.application.manage_payments import ManagePayments
 from accura.modules.purchasing.application.manage_posting_config import (
     ManagePostingConfig,
@@ -20,6 +23,9 @@ from accura.modules.purchasing.application.ports import (
 )
 from accura.modules.purchasing.infrastructure.accounting_gateway import (
     AccountingLedgerGateway,
+)
+from accura.modules.purchasing.infrastructure.sqlalchemy.outstanding_repository import (
+    SqlAlchemyPurchasingOutstandingRepository,
 )
 from accura.modules.purchasing.infrastructure.sqlalchemy.repositories import (
     SqlAlchemyBillRepository,
@@ -68,6 +74,7 @@ class PurchasingUseCases:
     debit_notes: ManageDebitNotes
     posting_config: ManagePostingConfig
     payments: ManagePayments
+    outstanding: ManagePurchasingOutstanding
 
 
 def build_purchasing_use_cases(
@@ -126,4 +133,5 @@ def build_purchasing_use_cases(
             outbox,
             numbering=numbering,
         ),
+        outstanding=ManagePurchasingOutstanding(SqlAlchemyPurchasingOutstandingRepository(session)),
     )

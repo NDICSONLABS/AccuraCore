@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from accura.modules.identity.application.authenticate import Authenticate
 from accura.modules.identity.application.manage_credentials import ManageCredentials
+from accura.modules.identity.application.manage_preferences import ManageUserPreferences
 from accura.modules.identity.application.manage_users import ManageUsers
 from accura.modules.identity.application.ports import IdentityPorts
 from accura.modules.identity.application.use_cases import IdentityUseCases
@@ -13,6 +14,7 @@ from accura.modules.identity.infrastructure.sqlalchemy.repositories import (
     SqlAlchemyResetStore,
     SqlAlchemySessionStore,
     SqlAlchemyThrottleStore,
+    SqlAlchemyUserPreferencesStore,
     SqlAlchemyUserStore,
 )
 
@@ -37,4 +39,5 @@ def build_identity_use_cases(session: Session, session_ttl_hours: int = 12) -> I
         authenticate=Authenticate(ports, session_ttl_hours),
         manage_users=ManageUsers(ports),
         manage_credentials=ManageCredentials(ports),
+        manage_preferences=ManageUserPreferences(SqlAlchemyUserPreferencesStore(session)),
     )

@@ -18,6 +18,8 @@ from python_accounting.models import Base as AccountingBase
 from sqlalchemy import Engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
+from accura.modules.accounting.infrastructure.python_accounting.session import engine_work
+
 ENTITY_NAME = "Contract Entity"
 
 
@@ -97,6 +99,51 @@ def bootstrap_entity(engine: Engine) -> EngineFixture:
         return EngineFixture(entity.id, currency.id, main_id, line_id, ENTITY_NAME)
     finally:
         acc.close()
+
+
+def ensure_reporting_period(
+    app_session: Session,
+    entity_uuid: str,
+    calendar_year: int,
+    *,
+    adjusting: bool = True,
+) -> int:
+    """Idempotently provision an engine ReportingPeriod for a calendar year.
+
+    The library provisions the current year through its own session listener;
+    it does not create periods for arbitrary years. Posting into a prior year
+    therefore requires an explicit period.
+
+    ADJUSTING is the default because it permits JournalEntry transactions, which
+    is what the gateway posts. LineItem.validate performs no period check, so a
+    compound journal is accepted. OPEN would be refused while another OPEN period
+    exists: the library allows only one OPEN period per entity.
+
+    period_count is unique per entity, so it is derived from the existing maximum
+    rather than assumed.
+    """
+    with engine_work(app_session, entity_uuid) as acc:
+        existing = (
+            acc.query(ReportingPeriod)
+            .filter_by(entity_id=acc.entity.id, calendar_year=calendar_year)
+            .first()
+        )
+        if existing is not None:
+            return int(existing.id)
+        counts = [
+            int(period.period_count)
+            for period in acc.query(ReportingPeriod).filter_by(entity_id=acc.entity.id)
+        ]
+        status = ReportingPeriod.Status.ADJUSTING if adjusting else ReportingPeriod.Status.OPEN
+        period = ReportingPeriod(
+            calendar_year=calendar_year,
+            period_count=max(counts, default=0) + 1,
+            status=status,
+            entity_id=acc.entity.id,
+        )
+        acc.add(period)
+        acc.flush()
+        return int(period.id)
 
 
 def ledger_row_count(engine: Engine) -> int:

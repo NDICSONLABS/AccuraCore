@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from accura.modules.identity.application.authenticate import Authenticate
 from accura.modules.identity.application.manage_credentials import ManageCredentials
+from accura.modules.identity.application.manage_preferences import ManageUserPreferences
 from accura.modules.identity.application.manage_users import ManageUsers
 
 
@@ -14,3 +15,4 @@ class IdentityUseCases:
     authenticate: Authenticate
     manage_users: ManageUsers
     manage_credentials: ManageCredentials
+    manage_preferences: ManageUserPreferences
