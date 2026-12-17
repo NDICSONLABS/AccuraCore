@@ -59,10 +59,7 @@ services:
       context: .
       target: runtime
     restart: unless-stopped
-    command:
-      - python
-      - -c
-      - "import time; from accura.config import load_settings; from accura.platform.database.session import build_engine, build_session_factory; from accura.modules.reporting.infrastructure.export_runner import drain; e=build_engine(load_settings()); f=build_session_factory(e);\nwhile True:\n    drain(f); time.sleep(5)"
+    command: ["accura-export-worker"]
     environment:
       APP_ENV: ${APP_ENV:-production}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}

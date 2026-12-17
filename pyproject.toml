@@ -39,6 +39,7 @@ accura-serve = "accura.bootstrap:serve"
 accura-seed = "accura.cli:seed_demo"
 accura-consume-outbox = "accura.cli:consume_outbox_command"
 accura-run-export-jobs = "accura.modules.reporting.infrastructure.export_runner:main"
+accura-export-worker = "accura.platform.worker:main"
 
 [project.entry-points."paste.app_factory"]
 main = "accura:main"

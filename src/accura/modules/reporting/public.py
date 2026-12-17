@@ -21,6 +21,7 @@ from accura.modules.reporting.domain.errors import (
     ReportingError,
     StatementDefinitionError,
 )
+from accura.modules.reporting.domain.export_jobs import ExportNotReadyError
 from accura.modules.reporting.domain.exports import (
     ExportDocument,
     ExportFormat,
@@ -98,4 +99,5 @@ __all__ = [
     "ExportLimitError",
     "ImpairmentApportionment",
     "DEFAULT_IMPAIRMENT_APPORTIONMENT",
+    "ExportNotReadyError",
 ]

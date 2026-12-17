@@ -709,3 +709,28 @@ def get_export_job(request: Request) -> dict[str, Any]:
     if job is None:
         raise ValidationError("Export job not found in this entity.")
     return _export_job_body(job)
+
+
+@view_config(route_name="reporting.export_job_download", request_method="GET")
+def download_export_job(request: Request) -> Response:
+    """Serve a completed export artifact.
+
+    The filename carries the job id rather than the entity/date pattern used by
+    synchronous exports, so a downloaded file is traceable to the job that
+    produced it. Content is stored verbatim by the worker and returned unchanged.
+    """
+    entity_id = request.matchdict["entity_id"]
+    authorize_entity(request, Permission.REPORTS_EXPORT, entity_id)
+    services: ReportingUseCases = request.reporting
+    job = services.export_jobs.download(entity_id, request.matchdict["job_id"])
+    if job.content is None:
+        raise ValidationError("Export content is unavailable.")
+    response = request.response
+    response.body = job.content.encode("utf-8-sig")
+    response.content_type = "text/csv"
+    response.charset = "utf-8"
+    filename = f"export-{job.kind.value.lower()}-{job.id}.csv"
+    response.content_disposition = f'attachment; filename="{filename}"'
+    response.headers["X-Report-Job-Id"] = job.id
+    response.headers["X-Report-Row-Count"] = str(job.row_count)
+    return response
