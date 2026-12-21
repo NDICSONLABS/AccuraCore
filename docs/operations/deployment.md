@@ -29,6 +29,21 @@ Inspect before applying to a production database:
     docker compose run --rm migrate alembic current
     docker compose run --rm migrate alembic history
 
+Migration 0023 creates the python-accounting engine schema. Earlier revisions
+create application tables only. A fresh database must reach head before the
+application can post.
+
+## Message catalogs
+The Docker image compiles `.po` to `.mo` during build. If you build outside
+Docker, compile before packaging:
+    pybabel compile -d src/accura/locale -D accura
+
+Without compiled catalogs the UI falls back to English.
+
+## Export worker
+`export-worker` runs `accura-export-worker`, a polling loop that handles SIGTERM.
+`accura-run-export-jobs` remains a one-shot batch command for manual use.
+
 ## Backup (encrypted)
     docker compose exec -T db pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc \
       | gpg --symmetric --cipher-algo AES256 --output backup-$(date +%F).dump.gpg

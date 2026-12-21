@@ -9,8 +9,6 @@ WORKDIR /build
 COPY pyproject.toml ./
 COPY src ./src
 
-# Install system build dependencies for mysqlclient
-# Builder stage
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     default-libmysqlclient-dev \
@@ -18,24 +16,22 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     pkg-config \
     && rm -rf /var/lib/apt/lists/*
 
-
-
 RUN python -m venv /opt/venv \
     && /opt/venv/bin/pip install --upgrade pip setuptools wheel \
+    && /opt/venv/bin/pip install babel==2.19.0 \
+    && /opt/venv/bin/pybabel compile -d src/accura/locale -D accura \
     && /opt/venv/bin/pip install .
-
-# Final runtime stage
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    libmariadb3 \
-    libpq5 \
-    && rm -rf /var/lib/apt/lists/*
-
 
 FROM python:3.12-slim AS runtime
 
 ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libmariadb3 \
+    libpq5 \
+    && rm -rf /var/lib/apt/lists/*
 
 RUN useradd --create-home --uid 10001 accura
 

@@ -18,6 +18,7 @@ dependencies = [
     "pydantic-settings==2.16.3",
     "pydantic>=2.11,<3",
     "python-accounting==2.1.0",
+    "openpyxl==3.1.5",
     "waitress==3.0.2",
     "argon2-cffi==25.1.0",
     "pyramid-jinja2==2.11",
@@ -32,6 +33,7 @@ dev = [
     "webtest>=3.0.1,<4.0",
     "ruff>=0.9.0,<1.0",
     "mypy>=1.14.0,<2.0",
+    "babel==2.19.0",
 ]
 
 [project.scripts]
@@ -39,7 +41,7 @@ accura-serve = "accura.bootstrap:serve"
 accura-seed = "accura.cli:seed_demo"
 accura-consume-outbox = "accura.cli:consume_outbox_command"
 accura-run-export-jobs = "accura.modules.reporting.infrastructure.export_runner:main"
-accura-export-worker = "accura.platform.worker:main"
+accura-export-worker = "accura.modules.reporting.infrastructure.export_runner:worker_main"
 
 [project.entry-points."paste.app_factory"]
 main = "accura:main"
@@ -50,6 +52,7 @@ exclude = ["*.tests*"]
 
 [tool.setuptools.package-data]
 accura = ["static/*", "ui/templates/*", "locale/*/LC_MESSAGES/*.mo"]
+"accura.modules.accounting.infrastructure" = ["data/*.xlsx"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "src/accura/modules"]

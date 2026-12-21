@@ -59,7 +59,13 @@ services:
       context: .
       target: runtime
     restart: unless-stopped
-    command: ["accura-export-worker"]
+    command: [ "accura-export-worker" ]
+    healthcheck:
+      test: [ "CMD", "python", "-c", "from accura.platform.worker_health import main; main()" ]
+      interval: 30s
+      timeout: 10s
+      start_period: 20s
+      retries: 3
     environment:
       APP_ENV: ${APP_ENV:-production}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
